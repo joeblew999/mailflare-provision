@@ -37,6 +37,24 @@ Every boundary below was verified directly against `coworkinc/mailflare` `v0.6.4
 
 ---
 
+## Actors & Responsibilities
+
+### Human Actors
+| Actor | Workspace Role (`apps/saas`) | Owns & Touches |
+|---|---|---|
+| **Platform Operator** *(Us)* | Operator | Public `mailflare-provision` repo, GitHub App registration, hosted Void SaaS Worker, platform secrets (`SECRETS_MASTER_KEY_V*`, `GITHUB_APP_PRIVATE_KEY`, `STRIPE_SECRET_KEY`), pinned upstream Mailflare releases. Never holds employee passwords or Mac device keys. |
+| **Workspace Owner** *(Customer Admin — or us in CLI mode)* | `owner` | Their own Cloudflare account(s), their private GitHub config repo, billing (in SaaS), destructive approvals (`--confirm-mx`, `--confirm-destroy`), and their workspace secrets (`fnox`/NodeWarden in CLI, or workspace DEK in SaaS). |
+| **Ops Maintainer / AI Agent** | `maintainer` | Edits `org/*.yaml` & `instances/*.yaml` via Git/PRs or GUI, runs `plan` / `verify`, and triggers non-destructive `apply` (or opens PRs in PR mode). Cannot change billing or delete the workspace. |
+| **Employee / Mailbox User** | `employee` *(self-service only)* | Sets their own password/passkey/MFA via reset/SSO email, runs self-service Mac (`Mailflare.app`) & iOS onboarding (JMAP device keys in their macOS Keychain), manages personal mailbox settings in Mailflare. Cannot edit GitHub config or run `apply`. |
+| **External Correspondent** | None | Sends/receives email to deployed Mailflare instances, uses public Booking links & Calls invites. |
+
+### Two-Repo Dogfooding Model (Customer #1)
+1. **`mailflare-provision` (public — this repo):** Engine, CLI, Void + `fate` SaaS GUI, Zod schemas, `plans/`, and sanitized `examples/`. Zero real domains, employees, or secrets.
+2. **Private user config repo (e.g. `mailflare-config`, private):** Our own team acts as Customer #1 — storing real `org/defaults.yaml`, `org/employees.yaml`, `instances/<product>.yaml`, and `fnox.toml` (NodeWarden) in a separate private repo. Proves both CLI (`--config ../mailflare-config`) in Phases 1–4 and GitHub App GitOps in Phase 5 end-to-end.
+3. *(Phase 5 optional)* **`mailflare-config-template` (public GitHub Template):** Enables 1-click private config repo creation for external SaaS users.
+
+---
+
 ## Topology: Isolated Instances (1 Domain Default, N Supported)
 
 Each declared instance (`instances/<slug>.yaml`) gets an isolated Cloudflare stack:

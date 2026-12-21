@@ -99,10 +99,11 @@ A workspace has **one** authoritative secret owner — either **CLI-operated** (
 - **Optimistic updates & durable mutations:** Edits to employee assignments, shared mailboxes, or AI prompts update immediately in the UI and roll back cleanly if GitHub conflict detection (`sha` mismatch) or validation rejects the commit.
 - **Internationalization (`fbtee`):** All UI copy translated directly with [`nkzw-tech/fbtee`](https://github.com/nkzw-tech/fbtee) (plus `Intl` / `Temporal` for dates, times, and numbers), so external users worldwide can use the provisioning GUI in their own language.
 
-### Security checklist for Void + `fate` + `void/live`
+### Security & RBAC checklist for Void + `fate` + `void/live`
+- **3-tier workspace RBAC:** Enforce `owner` (full control + billing + Cloudflare/GitHub linking + destructive approvals), `maintainer` (config edits, `plan`, non-destructive `apply`, PRs), and `employee` (strictly limited to **Self-Service Mac & iOS Onboarding** for their own assigned instances — zero access to org configs, tokens, or `apply`).
 - Separate production `BETTER_AUTH_SECRET` and `FATE_RECEIPT_KEY` (stored as Worker secrets via `void secret put`, never committed).
 - Disable Better Auth `session.cookieCache` so revoked sessions take effect immediately on the next request.
-- Enforce **row-level read access** on every `fate` view and **topic-level `onSubscribe` authorization** on `void/live` (`allowAnonymousControl: false`, scoped strictly to the signed-in user's workspace membership; close streams when membership changes).
+- Enforce **row-level read access** on every `fate` view and **topic-level `onSubscribe` authorization** on `void/live` (`allowAnonymousControl: false`, scoped strictly to the signed-in user's workspace membership & role; close streams when membership or role changes).
 - Enable Better Auth rate limiting on sign-in endpoints and verify GitHub webhook `X-Hub-Signature-256` HMAC signatures using Web Crypto before processing any webhook.
 
 ---

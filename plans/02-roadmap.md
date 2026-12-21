@@ -6,16 +6,16 @@ Phased delivery plan for `mailflare-provision`. Each phase ends with a verifiabl
 
 ---
 
-## Phase 0 — Upstream & Integration Spikes (Read-Only Verification)
+## Phase 0 — Upstream & Integration Spikes (Read-Only Verification) — Done 2026-12-21
 
-Verify the 5 unknowns from [01-architecture.md](01-architecture.md#open-spikes-to-verify-in-phase-0) before writing provisioning code:
+Verify the 5 unknowns from [01-architecture.md](01-architecture.md#open-spikes-to-verify-in-phase-0) before writing provisioning code (findings recorded in [03-spike-findings.md](03-spike-findings.md)):
 
-- [ ] Audit `coworkinc/mailflare` `v0.6.4` HTTP API routes (and [`coworkinc/skills`](https://github.com/coworkinc/skills) + [`coworkinc/plugins`](https://github.com/coworkinc/plugins)) for every deep-config area (setup, migrations, general/branding, modular apps & plugins, Cloudflare Workers AI, spam filter, backups, deliverability/MTA-STS/DMARC, domains, accounts, mailboxes, shared access, aliases, routing rules, signatures, templates, webhooks, MCP keys, license activation, OIDC SSO, device login).
-- [ ] Verify whether `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is build-time or runtime in `v0.6.4` and check `CF_EMAIL_WORKER_NAME` behavior on non-default Worker names.
-- [ ] Verify Mailflare Team license behavior for multi-instance single-domain deployments.
-- [ ] Inspect `hieunc229/mailflare-macos` (`v1.8`) source to document its exact QR code payload, URL scheme, Keychain keys, and account/MCP configuration format.
-- [ ] Verify NodeWarden read + write integration path (`fnox` + Bitwarden CLI / NodeWarden API) and document the exact `fnox.toml` + folder structure.
-- [ ] Record findings in `plans/03-spike-findings.md` and lock down any schema adjustments.
+- [x] Audit `coworkinc/mailflare` `v0.6.4` HTTP API routes (and [`coworkinc/skills`](https://github.com/coworkinc/skills) + [`coworkinc/plugins`](https://github.com/coworkinc/plugins)) for every deep-config area (setup, migrations, general/branding, modular apps & plugins, Cloudflare Workers AI, spam filter, backups, deliverability/MTA-STS/DMARC, domains, accounts, mailboxes, shared access, aliases, routing rules, signatures, templates, webhooks, MCP keys, license activation, OIDC SSO, device login).
+- [x] Verify whether `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is build-time or runtime in `v0.6.4` and check `CF_EMAIL_WORKER_NAME` behavior on non-default Worker names.
+- [x] Verify Mailflare Team license behavior for multi-instance single-domain deployments.
+- [x] Inspect `hieunc229/mailflare-macos` (`v1.8`) source to document its exact QR code payload, URL scheme, Keychain keys, and account/MCP configuration format.
+- [x] Verify NodeWarden read + write integration path (`fnox` + Bitwarden CLI / NodeWarden API) and document the exact `fnox.toml` + folder structure.
+- [x] Record findings in `plans/03-spike-findings.md` and lock down any schema adjustments.
 
 ---
 

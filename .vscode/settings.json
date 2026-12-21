@@ -1,3 +1,4 @@
 {
-  "npm.packageManager": "npm"
+  "npm.packageManager": "bun",
+  "npm.scriptRunner": "bun"
 }

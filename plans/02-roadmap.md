@@ -27,7 +27,7 @@ Verified findings recorded in [03-spike-findings.md](03-spike-findings.md):
   - Deterministic spec resolver merging org defaults + filtered employees + instance overrides into `InstanceDesiredState`
   - Unit tests covering validation errors, 1-domain & multi-domain instances, multi-account overrides, employee group resolution, and offboarding (`disabled: true`).
 - [ ] Create `examples/` with sanitized specs (`acme-app.example`, `acme-multi.example`) and `fnox.toml.example` (NodeWarden profile template + comments for other `fnox` providers) validated by `vp test`.
-- [ ] Create `packages/core/ports` (`SecretStore`, `WorkerUploader`, `Logger`) and `InMemorySecretStore` for tests.
+- [ ] Create `packages/core/ports` (`SecretStore`, `WorkerUploader`, `ConfigRepo`, `Logger`) plus `InMemorySecretStore` and `InMemoryConfigRepo` for tests.
 - [ ] Create `packages/adapters/fnox` implementing `SecretStore` over `fnox` (`FNOX_NON_INTERACTIVE=1`) — works with NodeWarden for us and any `fnox` backend for external users.
 - [ ] Add GitHub Actions CI workflow running `vp check` and `vp test` on every push/PR.
 

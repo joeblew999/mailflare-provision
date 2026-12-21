@@ -4,7 +4,7 @@ Idempotent, deeply configurable provisioning for [Mailflare](https://github.com/
 
 Built in pure TypeScript on Web Standards (`fetch`-only core) on **Bun + Vite+ (`vp`)** so the exact same engine runs:
 - **Locally / in CI (`apps/cli`)** — with secrets via **`fnox`** (NodeWarden / Bitwarden, 1Password, macOS Keychain, `age`, AWS/GCP Secrets)
-- **As a public SaaS (`apps/saas`)** — a standard **Void** Cloudflare Worker app (`void/auth`, `void/db`, `void/workflows`) that provisions Mailflare directly into each user's own Cloudflare account.
+- **As a public SaaS (`apps/saas`)** — a standard **Void + [`fate`](https://github.com/nkzw-tech/fate) + `void/live` + [`fbtee`](https://github.com/nkzw-tech/fbtee)** Cloudflare Worker app (`void/auth`, `void/db`, `void/workflows`) connected to each user's private GitHub config repo via a **GitHub App**, provisioning Mailflare directly into each user's own Cloudflare account.
 
 ## Key principles
 

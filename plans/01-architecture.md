@@ -67,7 +67,7 @@ External users should never be forced to grant `Account API Tokens: Edit` to a t
 
 ## Declarative Configuration Model
 
-Because `mailflare-provision` is **public**, real config files live in a separate private directory/repo passed via `--config <dir>` (and in SaaS mode, live in Void's D1 database). This repo ships only sanitized `examples/` and Zod schemas.
+Because `mailflare-provision` is **public**, real config files live in each user's **own private GitHub repository** — cloned locally (`--config <dir>`) in CLI mode, and connected via a least-privilege **GitHub App** in SaaS mode (see [04-github-gitops-gui.md](04-github-gitops-gui.md)). This repo ships only sanitized `examples/` and Zod schemas.
 
 ```text
 <private-config>/

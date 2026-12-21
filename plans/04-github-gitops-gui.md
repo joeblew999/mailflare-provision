@@ -70,7 +70,25 @@ We use a **GitHub App** — never a classic OAuth App with `repo` scope (which d
 
 ---
 
-## 4. GUI Stack: Void + `fate` (`nkzw-tech/fate`) + `void/live` + `fbtee`
+## 4. Secret Storage in `apps/saas` (No Split-Brain, Three Strict Owners)
+
+A workspace has **one** authoritative secret owner — either **CLI-operated** (`fnox` / NodeWarden) or **SaaS-operated** (`VoidEncryptedSecretStore` in Void D1). If a user runs the CLI against a SaaS-operated workspace, the CLI triggers `apps/saas`'s API rather than duplicating secrets into a second vault.
+
+### Three separate secret boundaries
+1. **SaaS platform secrets** (`SECRETS_MASTER_KEY_V*`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `BETTER_AUTH_SECRET`, `FATE_RECEIPT_KEY`, `STRIPE_SECRET_KEY`): stored via `void secret put` on our Void SaaS Worker (backed by NodeWarden in our ops workflow).
+2. **Customer workspace secrets** (`CF_TOKEN`, `VAPID_PRIVATE_KEY`, `ADMIN_API_KEY`, `ADMIN_BOOTSTRAP_PASSWORD`, optional saved `CLOUDFLARE_API_TOKEN`, optional `LICENSE_KEY` / `OIDC_CLIENT_SECRET`):
+   - Stored in a server-only `tenant_secrets` table in **Void D1** using **envelope encryption** (pure Web Crypto):
+     - Each workspace gets a random 256-bit **DEK** (AES-256-GCM).
+     - Each secret is encrypted with the workspace DEK, a unique 96-bit IV, and **AAD = `workspaceId:instanceSlug:secretName`** (preventing cross-tenant or cross-field ciphertext substitution).
+     - Each workspace DEK is wrapped with our Worker's rotatable **KEK** (`SECRETS_MASTER_KEY_V*`, stored with `keyVersion`, upgradeable to AWS/GCP KMS later with zero schema change).
+     - Deleting a workspace destroys its wrapped DEK (**crypto-shredding**).
+     - Customer's Cloudflare Deploy Token supports an optional **one-time (non-stored)** mode for users who prefer pasting it per deploy.
+     - Never returned in any `fate` view or client response; decrypted only inside server-side `void/workflows` steps.
+3. **Employee / mailbox-user secrets** (employee passwords, passkeys, MFA, Mac JMAP device keys, personal MCP keys): **never stored in `apps/saas`**. Employees set their own password via Mailflare's reset/SSO email, authenticate directly with their own credentials during self-service Mac onboarding (`POST /api/auth/device`), and store device/MCP keys in their **macOS Keychain**.
+
+---
+
+## 5. GUI Stack: Void + `fate` (`nkzw-tech/fate`) + `void/live` + `fbtee`
 
 `apps/saas` is scaffolded with **Void + [`fate`](https://fate.technology)** (`vp create fate` with the Void backend template, React 19.2+ + `react-fate`), **`void/live`** for realtime updates, and **[`fbtee`](https://github.com/nkzw-tech/fbtee)** directly for i18n:
 
@@ -89,11 +107,11 @@ We use a **GitHub App** — never a classic OAuth App with `repo` scope (which d
 
 ---
 
-## 5. Core GUI Screens
+## 6. Core GUI Screens
 
-1. **Onboarding Wizard:** Connect GitHub App → pick/initialize config repo → connect Cloudflare (2-token guided 1-click links or auto-mint token) → deploy first product Mailflare instance.
+1. **Onboarding Wizard:** Connect GitHub App → pick/initialize config repo → connect Cloudflare (2-token guided 1-click links or auto-mint token) → deploy first Mailflare instance.
 2. **Fleet / Instances Overview:** Every Mailflare instance (`mail.<domain>`), Mailflare version pin, Workers AI status, DNS/MX/SPF/DKIM/DMARC health badge, last backup age, and one-click `Plan` / `Apply` / `Verify`.
-3. **Instance Deep Config:** Branding, modular apps toggle, Cloudflare Workers AI models, shared mailboxes (`support@`, `sales@`), per-mailbox AI instructions/reviewers/auto-draft limits, routing rules, deliverability (DMARC/MTA-STS), webhooks, MCP keys, and OIDC SSO.
+3. **Instance Deep Config:** Branding, modular apps toggle, Cloudflare Workers AI models, shared mailboxes (`support@`, `sales@`) with per-shared-mailbox AI instructions/reviewers/auto-draft limits, domain routing rules, deliverability (DMARC/MTA-STS), webhooks, MCP keys, and OIDC SSO.
 4. **Org Employee Matrix:** Single table of employees × instances (toggle membership, role, shared mailbox access, offboard/disable everywhere in one action).
-5. **Plan & Run Stream (Live Views):** Live-streaming `void/workflows` log + colorized `+ / ~ / -` diff viewer with explicit approval gates for destructive changes (`--confirm-mx`, `--confirm-destroy`).
-6. **Employee Self-Service Mac & iOS Onboarding:** Authenticated employee view showing their `Mailflare.app` download link (`hieunc229/mailflare-macos`), per-instance `mailflare://signin?...` QR codes (on-demand minted JMAP device keys), MCP setup snippets, and iOS PWA + CalDAV/CardDAV `.mobileconfig` download.
+5. **Plan & Run Stream (`void/live` + `fate` Live Views):** Live-streaming `void/workflows` log + colorized `+ / ~ / -` diff viewer with explicit approval gates for destructive changes (`--confirm-mx`, `--confirm-destroy`).
+6. **Employee Self-Service Mac & iOS Onboarding:** Authenticated employee view showing their `Mailflare.app` download link (`hieunc229/mailflare-macos`), per-instance sign-in form (employee enters their own Mailflare password to mint a revocable JMAP device key + `mailflare://signin?...` QR code straight into their macOS Keychain — password never stored), MCP setup snippets, and iOS PWA + CalDAV/CardDAV `.mobileconfig` download.

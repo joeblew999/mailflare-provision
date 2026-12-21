@@ -7,26 +7,33 @@ Status: ready
 Provide an easy, idempotent, deeply configurable provisioning system for [Mailflare](https://github.com/coworkinc/mailflare) on Cloudflare that works cleanly for **both our own multi-product company setup and any external team or SaaS user**:
 
 - **Flexible instance topology:** **1 product = 1 domain = 1 isolated Mailflare instance** as our primary pattern, while supporting **multiple domains per instance** (`domains: [...]`) for users who want to share one Worker/database/license across several small domains.
-- **Deep Mailflare configuration** (branding, modular apps & plugins, **Cloudflare Workers AI**, per-mailbox AI assistant instructions/reviewers/auto-drafts, backups, spam protection, deliverability/MTA-STS/DMARC, OIDC SSO, accounts, personal & shared mailboxes, aliases, signatures, inbox & domain routing rules, templates, webhooks, MCP keys).
-- **Employee Mac app onboarding** for the native [`hieunc229/mailflare-macos`](https://github.com/hieunc229/mailflare-macos) client (unified inbox across all instances + MCP integration; PWA + Web Push + optional CalDAV/CardDAV on iOS until a native iOS app exists).
-- **Universal secret management:** `fnox` in CLI mode (integrating with **NodeWarden** for us, and 1Password / Keychain / `age` / Bitwarden / cloud vaults for others) and encrypted storage in SaaS mode — **zero secrets or private configs in this public repo**.
-- **Dual runtime from day one:** runs identically as a **CLI** (`apps/cli`) and inside a **Void** Cloudflare Worker SaaS (`apps/saas` via `void/workflows`) that provisions directly into **end users' own Cloudflare accounts**.
+- **Deep Mailflare configuration** within Mailflare's true admin HTTP boundary: branding, modular apps & plugins, **Cloudflare Workers AI**, shared-mailbox AI assistant instructions/reviewers/auto-drafts, backups, spam protection, deliverability/MTA-STS/DMARC, OIDC SSO, accounts, personal & shared mailboxes, aliases, shared signatures, domain routing rules, webhooks, and admin/shared MCP keys.
+- **Employee self-service Mac app onboarding** for the native [`hieunc229/mailflare-macos`](https://github.com/hieunc229/mailflare-macos) client (unified inbox across all instances + MCP integration; PWA + Web Push + optional CalDAV/CardDAV on iOS until a native iOS app exists).
+- **Zero-split-brain secrets:** one authoritative `SecretStore` per workspace (`fnox`/NodeWarden for CLI workspaces; envelope-encrypted Void D1 for SaaS workspaces) and **zero employee passwords stored anywhere**.
+- **Dual runtime from day one:** runs identically in **CLI** (`apps/cli`) and inside a **Void** Cloudflare Worker SaaS (`apps/saas` via `void/workflows`) that provisions directly into **end users' own Cloudflare accounts**.
 
 ---
 
-## Why This Design (and Why Not Alternatives)
+## Locked-In Design Decisions (Resolved Contradictions)
 
-### Why pure TypeScript (`fetch`-only core) instead of OpenTofu / Terraform?
-OpenTofu is a native Go binary with provider plugins and state files — it **cannot run inside a Cloudflare Worker**. A pure TypeScript core using Web Standard `fetch()` and Web Crypto runs identically in Bun/Node CLI and inside Cloudflare Workflows in `apps/saas`.
+Every boundary below was verified directly against `coworkinc/mailflare` `v0.6.4` source code ([03-spike-findings.md](03-spike-findings.md)):
 
-### Why Void SDK (`void/workflows`) instead of Void Platform?
-- **Void Platform** deploys all apps into *the platform operator's* single Cloudflare account using Workers for Platforms + an external PostgreSQL database. It **cannot** deploy into end users' own Cloudflare accounts, and its managed email feature does not replace Mailflare's per-zone `CF_TOKEN` DNS/Email Routing/Sending/Calls setup or Mailflare's in-app configuration.
-- **Void SDK** (`void/auth`, `void/db`, `void/workflows`, React pages, `void deploy`) is ideal for building `apps/saas` itself — a single Cloudflare Worker control plane whose Workflows run `packages/core` directly against each customer's own Cloudflare account (with billing added in-app via Stripe / Better Auth billing, since Void itself does not bill users).
-
-### Why not direct D1 SQL or a forked Mailflare submodule?
-- Direct D1 SQL breaks on upstream schema changes and skips Mailflare's validation and side-effects (such as creating/removing Cloudflare Email Routing rules).
-- Carrying a forked 1 GB submodule turns every upstream release (`coworkinc/mailflare` moves rapidly — `v0.6.4` added 4 queues, modular apps/plugins, OIDC SSO, MTA-STS, Calls) into a merge project.
-- Instead, we drive Mailflare **strictly over HTTP**, keep the Mailflare source configurable (`repo` + `ref`, defaulting to stock `coworkinc/mailflare` `v0.6.4`), and never include license-bypass logic.
+1. **No Turnstile by default on provisioned instances.** In `v0.6.4`, setting `TURNSTILE_SECRET_KEY` causes both `/api/auth/register` and `/api/auth/login` to reject automated HTTP calls without a CAPTCHA token. Provisioned instances rely on Mailflare's built-in `LOGIN_RATE_LIMIT`, Passkeys, MFA/TOTP, and OIDC SSO so Day-0 bootstrap and deep HTTP reconciliation work 100% automatically. *(Opting into Turnstile requires manual browser `/setup` and restricts ongoing automation to Bearer `/api/v1/*` routes only.)*
+2. **Hard Admin vs Personal Mailbox boundary (zero SQL, zero employee passwords).** In `v0.6.4` (`src/lib/mailboxes/access.ts`), even the Primary Admin gets `403` on per-mailbox endpoints (`/api/agent/settings`, `/api/routing-rules`, `/api/templates`, `/api/settings/*`) for **personal** mailboxes owned by employees. Therefore:
+   - `mailflare-provision` strictly manages **instance-level settings, domains, accounts, domain routing rules, and shared mailboxes** (`support@`, `sales@`, `hello@`, including their Workers AI prompts, reviewers, auto-draft limits, and shared signatures).
+   - **Personal mailbox settings** (personal signatures, personal inbox rules, personal AI prompts) belong to the employee (or are applied when the employee authenticates as themselves during self-service onboarding).
+3. **Zero stored employee passwords; employee-driven Mac onboarding.** `POST /api/auth/device` requires the employee's email + password (and fails if `COWORKINC_PASSWORD_LOGIN=off`). Therefore:
+   - When `mailflare-provision` creates a new employee account (`POST /api/v1/accounts`), it generates a random one-time password, immediately triggers Mailflare's password-reset email to `personalEmail`, and discards the temporary password. (When OIDC SSO is enabled, keep `COWORKINC_PASSWORD_LOGIN` enabled so `mailflare-macos` remains compatible.)
+   - **The employee** runs `mailflare-provision mac setup` on their own Mac (or opens the self-service onboarding screen) and authenticates with their own password once per instance; JMAP device keys go straight into their **macOS Keychain**.
+4. **One secret owner per workspace (two clear modes, no split-brain):**
+   - **CLI-operated workspace** (internal ops & CLI users): config in GitHub (cloned locally); secrets **only in `fnox`** (NodeWarden for our team; any `fnox` vault for others).
+   - **SaaS-operated workspace** (`apps/saas`): config in the user's private GitHub repo (via GitHub App); customer infra/admin secrets **only in `apps/saas`'s envelope-encrypted Void D1**. Running the CLI against a SaaS workspace calls `apps/saas`'s API to trigger a Workflow rather than duplicating secrets into a second vault.
+5. **Pure TypeScript (`fetch`-only) core + Void SDK (no OpenTofu, no Void Platform):**
+   - OpenTofu cannot run inside a Cloudflare Worker.
+   - Void Platform deploys everything into *one operator's* Cloudflare account via Workers for Platforms + external Postgres; it cannot deploy into end users' own Cloudflare accounts.
+   - `apps/saas` uses the **Void SDK** (`void/auth`, `void/db`, `void/workflows`, `void/live`) + **`fate`** + **`fbtee`** + in-app Stripe billing, running `packages/core` directly against each user's own Cloudflare account.
+6. **Zero-Wrangler Worker upload verified via explicit Phase 5.0 spike (with `void/sandbox` fallback):**
+   - `coworkinc/mailflare` exports Durable Object `RealtimeHub` plus vinext multi-asset output. Phase 5 starts with a go/no-go spike for `cf-api-uploader` (pure `fetch()` Workers Assets + Script + Durable Object migrations). If Cloudflare's REST API has any vinext/DO snag, the concrete fallback is running `wrangler deploy` inside a **Void Sandbox (`void/sandbox`)** container on Cloudflare.
 
 ---
 
@@ -41,97 +48,90 @@ Each declared instance (`instances/<slug>.yaml`) gets an isolated Cloudflare sta
 | D1 database | `mailflare-<slug>` | Isolated DB, optional jurisdiction (`eu` / `fedramp`) or region hint |
 | R2 bucket | `mailflare-<slug>-raw` | Isolated raw mail, attachments, Drive, backups (or B2/S3 override) |
 | Queues (4) | `mailflare-<slug>-inbound`, `mailflare-<slug>-inbound-dlq`, `mailflare-<slug>-outbound`, `mailflare-<slug>-agent` | Matches upstream `v0.6.4` queue topology including DLQ |
+| Durable Object | `RealtimeHub` (exported by Mailflare `worker.ts`) | Realtime inbox updates |
 | Bindings | `AI` (Workers AI), `EMAIL` (`send_email`), `IMAGES`, `ASSETS`, `WORKER_SELF_REFERENCE`, 5 rate limits | Full upstream Mailflare feature set |
 | Crons | `0 2 * * *` (backups), `*/5 * * * *` (AI agent queue) | Automated backups and Workers AI draft recovery |
-| Turnstile | Shared org widget (CLI) or per-tenant placeholder-substituted widget (SaaS) | Login & registration protection |
 | Runtime `CF_TOKEN` | Least-privilege token scoped **only** to this instance's zone(s) | DNS, Zone Read/Settings, Email Routing Rules, Account Email Sending, optional Cloudflare Realtime (Calls) |
 
 ### Multi-Account Support
-Every instance spec supports an optional `cloudflare.accountId`, defaulting to `org/defaults.yaml`'s `cloudflare.accountId`. This supports:
-- One Cloudflare account for all internal products by default
-- Separate Cloudflare accounts per product or client
-- Per-customer Cloudflare accounts (BYO-Cloudflare) in `apps/saas`.
+Every instance spec supports an optional `cloudflare.accountId`, defaulting to `org/defaults.yaml`'s `cloudflare.accountId`. This supports one Cloudflare account for all internal products by default, separate accounts per product/client, and per-customer Cloudflare accounts (BYO-Cloudflare) in `apps/saas`.
 
 ---
 
 ## Cloudflare Token Modes (Safe for Both Internal Ops & External Users)
 
-Provisioning Mailflare needs a **deploy/provision token** (Workers, D1, R2, Queues, Routes, Turnstile) and a **runtime `CF_TOKEN`** (Zone DNS/Settings/Email Routing + Email Sending + optional Calls).
-
-External users should never be forced to grant `Account API Tokens: Edit` to a third-party SaaS. We therefore support **two modes**:
+Provisioning Mailflare needs a **deploy/provision token** (Workers, D1, R2, Queues, Routes) and a **runtime `CF_TOKEN`** (Zone DNS/Settings/Email Routing + Email Sending + optional Calls).
 
 1. **Auto-mint mode (ideal for internal CLI ops):** If the provisioner token includes `Account API Tokens: Edit`, `packages/core/cloudflare` automatically mints a least-privilege per-instance `CF_TOKEN` scoped strictly to that instance's zone(s) and saves it in `SecretStore`.
-2. **Guided 2-token mode (ideal for external CLI & SaaS users):** Generates Cloudflare's **prefilled 1-click token creation URLs** (matching `coworkinc/mailflare`'s `deploy-cloudflare.md`) for both the scoped deploy token and runtime `CF_TOKEN`, validates their permissions via Cloudflare's token verify API, and stores them in `SecretStore` without ever requesting token-creation rights.
+2. **Guided 2-token mode (ideal for external CLI & SaaS users):** Generates Cloudflare's **prefilled 1-click token creation URLs** (matching `coworkinc/mailflare`'s `deploy-cloudflare.md`) for both the scoped deploy token and runtime `CF_TOKEN`, validates permissions via Cloudflare's token verify API, and stores them in `SecretStore` without ever requesting token-creation rights.
 
 ---
 
 ## Declarative Configuration Model
 
-Because `mailflare-provision` is **public**, real config files live in each user's **own private GitHub repository** — cloned locally (`--config <dir>`) in CLI mode, and connected via a least-privilege **GitHub App** in SaaS mode (see [04-github-gitops-gui.md](04-github-gitops-gui.md)). This repo ships only sanitized `examples/` and Zod schemas.
+Because `mailflare-provision` is **public**, real config files live in each user's **own private GitHub repository** — cloned locally (`--config <dir>`) in CLI mode, and connected via a least-privilege **GitHub App** in SaaS mode ([04-github-gitops-gui.md](04-github-gitops-gui.md)). This repo ships only sanitized `examples/` and Zod schemas.
 
 ```text
-<private-config>/
+<private-config-repo>/
 ├── org/
 │   ├── defaults.yaml         # Pinned Mailflare repo/ref & macOS version, default CF accountId,
 │   │                         # Workers AI defaults, apps, backups, spam, OIDC SSO defaults
 │   └── employees.yaml        # Single directory of all employees, teams/groups,
-│                             # signature templates, disabled flag, Mac app prefs
+│                             # personalEmail (for onboarding/reset), disabled flag
 └── instances/
     ├── product-a.yaml        # 1 domain (recommended per product), branding, shared mailboxes,
-    └── product-b.yaml        # routing rules, per-mailbox AI prompts, webhooks, MCP
+    └── product-b.yaml        # domain routing rules, shared-mailbox AI prompts, webhooks, MCP
 ```
 
 ### Deep Configuration Coverage
 
 1. **Org Defaults (`org/defaults.yaml`)**
-   - `mailflare`: `{ repo: "coworkinc/mailflare", ref: "v0.6.4", plugins?: { ... } }`
+   - `mailflare`: `{ repo: "coworkinc/mailflare", ref: "v0.6.4", plugins?: { ... } }` (configurable source; zero license-bypass logic)
    - `macos`: `{ repo: "hieunc229/mailflare-macos", version: "1.8" }`
    - `cloudflare`: `{ accountId, tokenMode: "auto-mint" | "two-token", jurisdiction?, region? }`
    - `ai`: `{ provider: "cloudflare", enabled: true, models: [...], defaultModel: "..." }` (or optional OpenAI-compatible override)
    - `apps`: toggleable modular apps (`email`, `calendar`, `booking`, `drive`, `contacts`, `calls`)
    - `backups`: `{ enabled: true, schedule: "daily", retentionDays: 30 }`
    - `spam`: spam filter policy
-   - `security`: Turnstile config, optional OIDC SSO (`issuer`, `clientId`, `label`, `requiredClaims`, `passwordLogin`)
+   - `security`: optional OIDC SSO (`issuer`, `clientId`, `label`, `requiredClaims`; `passwordLogin` kept enabled when `mailflare-macos` is used)
    - `deliverability`: DMARC policy (`none` | `quarantine` | `reject`), DMARC reporting, MTA-STS policy
 
 2. **Shared Employee Directory (`org/employees.yaml`)**
-   - One entry per person: `id`, `name`, `localPart`, `personalEmail`, `groups`, `defaultRole`, `timeZone`, `signatureTemplate`, `disabled: false`.
+   - One entry per person: `id`, `name`, `localPart`, `personalEmail`, `groups`, `defaultRole`, `timeZone`, `disabled: false`.
    - **Single-point lifecycle:**
-     - Add an employee once → `apply --all` provisions their personal mailbox and shared mailbox access across every instance targeting their groups.
-     - Set `disabled: true` once → `apply --all` disables their account and revokes their Mac device keys across every instance.
+     - Add an employee once → `apply --all` creates their account + personal mailbox + shared mailbox access across every instance targeting their groups, and sends their onboarding reset/SSO link to `personalEmail`.
+     - Set `disabled: true` once → `apply --all` disables their account across every instance (immediately invalidating sessions & device keys).
 
 3. **Per-Instance Spec (`instances/<slug>.yaml`)**
    - `slug`, `domains: [ ... ]` (primary domain first; `appUrl` defaults to `https://mail.<domains[0]>`), optional `cloudflare.accountId` / `jurisdiction`
    - `branding`: `appName`, icon path, outbound attachment max MB, Drive storage limit GB
    - `apps`: per-instance modular app overrides
    - `mailProviders`: per-domain receiving (`cloudflare` | `resend` | `ses`) and sending (`cloudflare` | `resend` | `ses`)
-   - `members`: select employees by `groups` and/or explicit `employees` list, with per-instance role/alias/signature overrides
-   - `sharedMailboxes`: e.g. `support@`, `sales@`, `hello@`, `billing@` with display names, member access levels (read / send / manage), auto-replies, signatures, aliases, and folders
-   - `ai`: per-instance Workers AI model override + **per-mailbox AI assistant config** (`enabled`, `modelId`, `autoDraftEnabled`, `reviewer`, `dailyLimit`, `instructions`)
-   - `routingRules`: domain-level and mailbox-level rules (store, forward, reject, file into folder)
-   - `templates`: reusable reply templates per mailbox
-   - `webhooks`: event subscriptions
-   - `mcp`: scoped MCP keys (mail and/or calendar scopes, per-mailbox permissions)
+   - `members`: select employees by `groups` and/or explicit `employees` list, with per-instance role/alias overrides
+   - `sharedMailboxes`: e.g. `support@`, `sales@`, `hello@`, `billing@` with display names, member access levels (`read_only` | `send_on_behalf` | `send_as` | `full_access`), auto-replies, signatures, aliases, folders, templates, inbox rules, and **Cloudflare Workers AI assistant config** (`enabled`, `modelId`, `autoDraftEnabled`, `reviewer`, `dailyLimit`, `instructions`)
+   - `domainRoutingRules`: domain-level routing rules (store, forward, reject)
+   - `webhooks`: admin event subscriptions
+   - `mcp`: admin / shared-mailbox scoped MCP keys
    - `license`: optional `{ plan: "pro" | "team", secretKey }` (resolved from `SecretStore`; skipped cleanly if unset or already active)
 
 ---
 
-## Ownership & Reconciliation Rules (Never Fight Users in the UI)
+## Ownership & Reconciliation Rules
 
 ### 1. Infra vs App DNS Ownership
-- **Cloudflare Provisioner (`packages/core/cloudflare`)** owns: D1, R2, 4 Queues, Turnstile, Worker deployment + bindings + secrets, Worker Custom Domain (`mail.<domain>`), and `CF_TOKEN`.
-- **Mailflare Reconciler (`packages/core/mailflare`)** owns: Day-0 `/setup`, migrations, domain onboarding via `/api/v1/domains` (so Mailflare configures Email Routing + MX/SPF/DKIM/DMARC via its scoped `CF_TOKEN`), and all in-app configuration.
+- **Cloudflare Provisioner (`packages/core/cloudflare`)** owns: D1, R2, 4 Queues, Worker deployment + bindings + secrets, Worker Custom Domain (`mail.<primary-domain>`), and `CF_TOKEN`.
+- **Mailflare Reconciler (`packages/core/mailflare`)** owns: Day-0 `/setup`, migrations, domain onboarding via `/api/v1/domains` (so Mailflare configures Email Routing + MX/SPF/DKIM/DMARC via its scoped `CF_TOKEN`), and all admin-owned in-app configuration.
 - **`verify`** independently audits both layers (Worker health, Workers AI binding active, MX/SPF/DKIM/DMARC `ok`, JMAP `/jmap/session` live, latest backup healthy).
 
-### 2. Managed vs User-Owned App Data
-- **Strict convergence** (org-owned): Cloudflare infra, Worker env/secrets, Workers AI config, spam filter, backups, deliverability/MTA-STS, modular apps, OIDC SSO, employee `disabled` status, shared mailbox membership, and declared webhooks/MCP keys.
-- **Additive / named-managed** (user-touchable): personal folders, personal inbox rules, and personal templates — `apply` creates/updates declared items without deleting items employees created in the Mailflare UI unless explicitly marked `prune: true` and confirmed with `--confirm-destroy`.
-- **Destructive guardrails:** replacing conflicting MX records requires `--confirm-mx`; deleting domains, mailboxes, accounts, or restoring backups requires `--confirm-destroy`.
+### 2. Managed vs User-Owned Data & Destructive Guardrails
+- **Strictly converged (org-owned):** Cloudflare infra, Worker env/secrets, Workers AI config, spam filter, backups, deliverability/MTA-STS, modular apps, OIDC SSO, employee `disabled` status, shared mailboxes + shared AI/rules/access, domain routing rules, declared webhooks/MCP keys.
+- **User-owned (never touched by admin reconcile):** personal mailbox folders, personal inbox rules, personal signatures, personal templates, personal AI prompts, emails, calendars, drive files.
+- **Destructive guardrails:** replacing conflicting MX records requires `--confirm-mx`; removing domains, mailboxes, accounts, or restoring backups requires `--confirm-destroy`.
 
 ### 3. Upstream API Boundary Split (`public-v1` vs `session-admin`)
 Inside `packages/core/mailflare`:
 - **`public-v1` client** (Bearer Admin API key): `/api/v1/domains`, `/api/v1/accounts`, `/api/v1/mailboxes`, `/api/v1/plugins`, `/api/v1/backups`, `/api/v1/storage`. Stable public API.
-- **`session-admin` client** (short-lived session cookie + `Origin: <APP_URL>`): `/api/setup/*`, `/api/admin/agent`, `/api/agent/settings`, `/api/branding`, `/api/admin/general`, `/api/admin/spam-filter`, `/api/deliverability/*`, `/api/routing-rules`, `/api/webhooks`, `/api/licenses/activate`, `/api/auth/device`. Version-pinned to tested upstream releases (`v0.6.4`) with strict Zod validation so upstream drift fails loudly before mutating anything.
+- **`session-admin` client** (short-lived Primary Admin session cookie + `Origin: <APP_URL>`, pinned to `v0.6.4`): `/api/setup/*`, `/api/auth/register`, `/api/auth/login`, `/api/admin/agent`, `/api/agent/settings` (shared mailboxes), `/api/branding`, `/api/admin/general`, `/api/admin/spam-filter`, `/api/deliverability/*`, `/api/routing-rules`, `/api/webhooks`, `/api/licenses/activate`. Every response is Zod-validated so upstream drift fails loudly before mutating anything.
 
 ---
 
@@ -141,7 +141,7 @@ Built on **Bun + Vite+ (`vp`) + TypeScript**:
 
 ```text
 mailflare-provision/
-├── plans/                        # Architecture, roadmap, and spike findings
+├── plans/                        # Architecture, roadmap, spike findings, GitOps/GUI design
 ├── examples/                     # Sanitized *.example org/ and instances/ specs + fnox.toml.example
 ├── packages/
 │   ├── core/                     # ZERO Node APIs — pure TS + fetch() + Web Crypto
@@ -151,47 +151,27 @@ mailflare-provision/
 │   │   ├── mailflare/            # HTTP-only Mailflare client (public-v1 + session-admin)
 │   │   ├── github/               # GitHub App RS256 JWT + atomic Git Trees API client
 │   │   ├── reconcile/            # Stateless plan() / apply() / verify() engine
-│   │   └── macos/                # Employee onboarding bundle & JMAP device key minting
+│   │   └── macos/                # Employee self-service Mac onboarding & JMAP device login helper
 │   └── adapters/
 │       ├── fnox/                 # Universal CLI SecretStore via fnox (NodeWarden for us;
 │       │                         # 1Password / Keychain / age / Bitwarden / cloud for others)
 │       ├── wrangler-uploader/    # Day-1 WorkerUploader using built upstream + wrangler deploy
-│       └── cf-api-uploader/      # Pure-fetch WorkerUploader (Assets + Script API) for SaaS
+│       └── cf-api-uploader/      # Phase 5: pure-fetch uploader (or void/sandbox fallback)
 ├── apps/
 │   ├── cli/                      # Local & CI CLI (plan, apply, verify, deploy, tokens, mac)
-│   └── saas/                     # Phase 5: Void + fate Cloudflare Worker GUI + void/workflows
+│   └── saas/                     # Phase 5: Void + fate + void/live + fbtee GUI + void/workflows
 └── .github/workflows/            # CI (vp check, vp test) + Mailflare release artifact builder
 ```
 
 ---
 
-## Secret Lifecycle (`SecretStore` + `fnox` / NodeWarden)
+## Secret Ownership Map (3 Strict Boundaries)
 
-`packages/core` accesses all secrets strictly through `SecretStore`:
-
-```ts
-export interface SecretStore {
-  get(key: SecretRef): Promise<string | null>;
-  set(key: SecretRef, value: string, meta?: SecretMeta): Promise<void>;
-  delete(key: SecretRef): Promise<void>;
-}
-```
-
-- **For us:** `fnox.toml` points `[providers.shared]` at NodeWarden folder `Shared` and `[providers.project]` at NodeWarden folder `Projects/mailflare-provision` (`type = "bitwarden", profile = "NodeWarden"`), matching `nodewarden`'s `vault:audit` conventions.
-- **For others (CLI):** `fnox.toml` can use any `fnox` provider (`age`, `keychain`, `1password`, `bitwarden`, `aws-sm`, `env`) with zero code changes.
-- **For SaaS (`apps/saas`):** `VoidEncryptedSecretStore` encrypts per-tenant secrets in Void's D1/Secrets Store.
-
-### Secrets Managed Per Instance
-| Secret | Scope | Lifecycle |
-|---|---|---|
-| `CLOUDFLARE_API_TOKEN` (provisioner token) | Shared / per-account | Supplied by operator or guided 1-click link |
-| `CF_TOKEN` (runtime token) | Per-instance | Auto-minted per zone(s) OR supplied in 2-token mode; stored in `SecretStore` |
-| `VAPID_PRIVATE_KEY` (+ public key) | Per-instance | Generated once via Web Crypto P-256; persisted so Web Push subscriptions never break |
-| `TURNSTILE_SECRET_KEY` | Shared or per-instance | Created via CF Turnstile API or supplied; stored in `SecretStore` |
-| `ADMIN_BOOTSTRAP_PASSWORD` & `ADMIN_API_KEY` | Per-instance | Generated on Day-0 `/setup`; stored in `SecretStore`, never printed or committed |
-| `LICENSE_KEY` | Optional shared / per-instance | Read from `SecretStore` when `license` is configured |
-| `OIDC_CLIENT_SECRET` | Optional shared / per-instance | Read from `SecretStore` when OIDC SSO is enabled |
-| Employee JMAP Device Keys | Per-employee × per-Mac | Minted via `POST /api/auth/device` during Mac onboarding; stored in macOS Keychain |
+1. **Employee / Mailbox-User Secrets** (passwords, passkeys, MFA, Mac JMAP device keys, personal MCP/API keys): **Never stored in `mailflare-provision`.** Live only in the employee's own password manager / **macOS Keychain** (`xyz.hieunguyen.Mailflare.account`, `mcp.<id>`), with hashes inside their Mailflare instance's D1. Cloudflare Workers AI requires no API key (uses the Worker `AI` binding).
+2. **Customer / Org Provisioning Secrets** (`CLOUDFLARE_API_TOKEN`, `CF_TOKEN`, `VAPID_PRIVATE_KEY`, `ADMIN_BOOTSTRAP_PASSWORD`, `ADMIN_API_KEY`, optional `LICENSE_KEY` / `OIDC_CLIENT_SECRET`):
+   - At runtime: `CF_TOKEN`, `VAPID_PRIVATE_KEY`, `OIDC_CLIENT_SECRET` live as write-only **Cloudflare Worker Secrets** on the customer's Mailflare Worker.
+   - For ongoing `plan`/`apply`/`verify`: stored in **one** authoritative `SecretStore` per workspace — **`fnox`** (NodeWarden for our team) in CLI-operated workspaces, or **envelope-encrypted Void D1** (`VoidEncryptedSecretStore`, per-workspace AES-256-GCM DEK + AAD wrapped by rotatable `SECRETS_MASTER_KEY_V*`) in SaaS-operated workspaces.
+3. **Our SaaS Platform Secrets** (`SECRETS_MASTER_KEY_V*`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET`, `BETTER_AUTH_SECRET`, `FATE_RECEIPT_KEY`, `STRIPE_SECRET_KEY`): stored via `void secret put` on our Void SaaS Worker (sourced from NodeWarden in our ops workflow).
 
 ---
 
@@ -199,28 +179,27 @@ export interface SecretStore {
 
 1. **Infra layer:** Attaches `"ai": { "binding": "AI" }`, `AGENT_QUEUE`, and `*/5 * * * *` cron to every instance Worker.
 2. **Instance layer (`PUT /api/admin/agent`):** Sets `provider: "cloudflare"`, configured Workers AI model IDs, and assistant enabled flag.
-3. **Mailbox layer (`PUT /api/agent/settings`):** Sets per-mailbox `modelId`, product-specific `instructions`, `reviewerUserId` (human-in-the-loop before sending), `autoDraftEnabled`, and `dailyLimit`.
+3. **Shared-mailbox layer (`PUT /api/agent/settings`):** Sets `modelId`, product-specific `instructions`, `reviewerUserId` (human-in-the-loop before sending), `autoDraftEnabled`, and `dailyLimit` on every declared shared mailbox (`support@`, `sales@`, etc.).
 4. **Verify layer:** Confirms `GET /api/admin/agent` returns `cloudflareAvailable === true`, matching models, and assistant enabled.
 
 ---
 
 ## Employee Mac App Onboarding (`hieunc229/mailflare-macos`)
 
-`mailflare-macos` (`v1.8`, native Swift macOS 15.3+) provides a unified inbox across multiple Mailflare servers via JMAP + macOS Keychain, syncs display names/signatures from Mailflare automatically (`Identity/get`), and supports remote MCP servers.
+`mailflare-macos` (`v1.8`, native Swift macOS 15.3+) provides a unified inbox across multiple Mailflare servers via JMAP + macOS Keychain, syncs display names/signatures automatically (`Identity/get`), and supports remote MCP servers.
 
-CLI workflow (`mailflare-provision mac ...`):
+Employee self-service CLI workflow (`mailflare-provision mac ...`):
 1. `mac install`: downloads & installs/updates pinned `Mailflare-v<ver>.zip` from `hieunc229/mailflare-macos` Releases into `/Applications/Mailflare.app`.
-2. `mac setup --employee <id>`: resolves every instance that employee belongs to, mints named revocable JMAP device keys (`POST /api/auth/device`), and renders a local ephemeral onboarding page / terminal view with `mailflare://signin?server=...&email=...&key=...` QR codes + one-click copyable credentials.
-3. `mac mcp --employee <id>`: provisions scoped MCP keys and outputs/updates MCP server config for `mailflare-macos` / Claude Desktop / Cursor.
-4. `mac revoke --employee <id> [--device <name>]`: revokes device keys across every instance on device loss or offboarding.
-5. **iOS (no native app yet):** employees use the Mailflare PWA (`https://mail.<domain>`) with Web Push (persistent VAPID keys) + optional CalDAV/CardDAV `.mobileconfig` profile for Apple Calendar & Contacts.
+2. `mac setup --employee <id>`: reads the instances that employee belongs to, prompts the **employee** to authenticate with their own password once per instance (`POST /api/auth/device`), and displays local `mailflare://signin?server=...&email=...&key=...` QR codes + one-click copy so keys land directly in their **macOS Keychain**. (Employee passwords are never persisted.)
+3. `mac mcp --employee <id>`: guides/writes MCP server config for `mailflare-macos` / Claude Desktop / Cursor.
+4. **Offboarding / lost device:** disabling the employee in `org/employees.yaml` + `apply --all` immediately disables their account across every instance; employees can also revoke individual devices in `Settings → Devices` or via `mac revoke`.
+5. **iOS (no native app yet):** Mailflare PWA (`https://mail.<domain>`) with Web Push (persistent VAPID keys) + optional CalDAV/CardDAV `.mobileconfig` profile for Apple Calendar & Contacts.
 
 ---
 
-## Future Void + `fate` SaaS & GitHub GitOps Path
+## Void + `fate` + `void/live` + `fbtee` SaaS & GitHub GitOps Path
 
 Full specification in [04-github-gitops-gui.md](04-github-gitops-gui.md). Summary:
 - **GitHub App GitOps:** Users connect **only their single private config repo** via a GitHub App (short-lived 1-hour RS256 installation tokens, atomic multi-file commits or PR mode, push/PR webhooks). GitHub remains the single source of truth for both CLI and GUI.
-- **Void + [`fate`](https://github.com/nkzw-tech/fate) + `void/live` + [`fbtee`](https://github.com/nkzw-tech/fbtee) GUI (`apps/saas`):** Built on the official Void + `fate` starter (`void/auth`, `void/db`, `void/workflows`, `void/live` Durable-Object SSE streams feeding `react-fate` Live Views in real time, i18n directly with `fbtee`, and in-app Stripe billing — no Void Platform cluster required).
-- **Zero-Wrangler deploy:** `packages/adapters/cf-api-uploader` deploys pre-built versioned Mailflare release bundles (substituting each tenant's Turnstile site key placeholder at upload time) directly into each user's own Cloudflare account via Cloudflare's Workers Assets + Script Upload REST API.
-- **Secrets:** `VoidEncryptedSecretStore` replaces `FnoxSecretStore`.
+- **Void + `fate` + `void/live` + `fbtee` GUI (`apps/saas`):** Official Void + `fate` starter (`void/auth`, `void/db`, `void/workflows`, `void/live` Durable-Object SSE streams feeding `react-fate` Live Views in real time, i18n directly with `nkzw-tech/fbtee`, and in-app Stripe billing — no Void Platform cluster required).
+- **Worker upload (Phase 5.0 spike):** `packages/adapters/cf-api-uploader` deploys pre-built versioned Mailflare release bundles directly into each user's own Cloudflare account via Cloudflare's REST API, with **`void/sandbox`** running `wrangler deploy` as the concrete fallback if vinext/Durable Object uploads hit REST API limits.

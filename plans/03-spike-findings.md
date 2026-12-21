@@ -32,24 +32,21 @@ Every deep-configuration surface has an HTTP endpoint in `v0.6.4`:
 - **Licenses:** `POST /api/licenses/activate` (`{ licenseKey, plan: "pro" | "team" }`), `GET /api/licenses`
 - **Devices & App Passwords:** `POST`/`DELETE /api/auth/device` (returns revocable JMAP device key + `sessionUrl: <origin>/jmap/session`), `/api/devices/[id]`, `/api/app-passwords`.
 
-### Auth model nuance for the HTTP reconciler
-- `/api/v1/*` routes use `Authorization: Bearer <admin-api-key>`.
-- Admin & user settings routes (`/api/admin/agent`, `/api/admin/general`, `/api/branding`, `/api/agent/settings`, `/api/deliverability/*`, `/api/routing-rules`, `/api/licenses/activate`) authenticate via **session cookie** and check `Origin` matches `APP_URL` (`hasValidSessionMutationOrigin`).
-- **Implication:** `packages/core/mailflare` supports both Bearer API keys (for `/api/v1/*`) and short-lived session cookie jars with explicit `Origin: <APP_URL>` header (for deep admin/mailbox configuration) — still 100% HTTP-only, zero SQL.
-
-### Known upstream constraints to handle explicitly
-- **OIDC + `COWORKINC_PASSWORD_LOGIN=off`:** Upstream docs note mobile/device login uses email+password and cannot sign in when password login is off. If OIDC SSO is enabled for web users, keep password login on for device-key onboarding or mint device keys before disabling password login.
+### Auth & Permission Findings (Critical Architectural Constraints)
+- **`/api/v1/*` routes** use `Authorization: Bearer <admin-api-key>` (no Turnstile check).
+- **Admin session routes** (`/api/admin/agent`, `/api/admin/general`, `/api/branding`, `/api/deliverability/*`, `/api/routing-rules/domain`, `/api/licenses/activate`, plus `/api/agent/settings` on shared mailboxes) authenticate via **session cookie** and require `Origin` matching `APP_URL` (`hasValidSessionMutationOrigin`).
+- **Turnstile blocks automated login & registration (`login/route.ts` & `register/route.ts`):** When `TURNSTILE_SECRET_KEY` is set, both `POST /api/auth/register` and `POST /api/auth/login` reject requests without a valid Turnstile CAPTCHA token (`400`). Therefore, automated instances leave `TURNSTILE_SECRET_KEY` unset by default and rely on `LOGIN_RATE_LIMIT`, Passkeys, MFA/TOTP, and OIDC SSO.
+- **Personal mailbox 403 (`src/lib/mailboxes/access.ts` `resolveMailboxAccess`):** Even the Primary Admin gets `403` on per-mailbox endpoints (`/api/agent/settings`, `/api/routing-rules`, `/api/templates`, `/api/settings/*`) for **personal** mailboxes owned by employees. Primary Admin *does* have full manage access on **shared mailboxes** (`support@`, `sales@`, etc.) and all instance/domain endpoints.
+- **Mac device key login (`src/app/api/auth/device/route.ts`):** `POST /api/auth/device` requires the employee's email and password (and fails if `COWORKINC_PASSWORD_LOGIN=off`). Device keys are therefore minted by the **employee** during self-service Mac onboarding — never centrally by an admin holding employee passwords.
+- **Durable Object export (`worker.ts`):** Mailflare exports `RealtimeHub` alongside its vinext fetch/email/queue/scheduled handlers, so zero-Wrangler SaaS upload (`cf-api-uploader`) must be spike-verified against Cloudflare's REST API for Durable Object migrations (with `void/sandbox` running `wrangler deploy` as the concrete fallback).
 - **Destructive / DNS guardrails:** Match `coworkinc/skills` safety rules — require explicit confirmation flags before replacing conflicting MX records (`--confirm-mx`), removing domains/mailboxes/accounts, or restoring backups (`--confirm-destroy`).
 
 ---
 
 ## 2. Turnstile (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`)
 
-- Confirmed in `src/components/auth/turnstile.tsx`: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is still a **build-time** constant (`process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY`).
-- `verifyTurnstileToken` returns `true` (bypass) whenever `TURNSTILE_SECRET_KEY` is unset.
-- **Design decision:**
-  - **Internal company fleet (CLI):** Use **one shared Turnstile widget** configured with all product hostnames (`mail.<domain>`) and `TURNSTILE_SECRET_KEY` in NodeWarden's `Shared` folder. One build of `coworkinc/mailflare` deploys to every product Worker.
-  - **Void SaaS (Phase 5):** Build the CI release artifact with a fixed placeholder site key (`__MAILFLARE_TURNSTILE_SITE_KEY__`). `cf-api-uploader` replaces that literal in the uploaded static JS chunks with the tenant's own Turnstile site key (or empty string if disabled) before hashing and uploading via the Workers Assets API — zero rebuilds per tenant.
+- Confirmed in `src/components/auth/turnstile.tsx`: `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is a **build-time** constant (`process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY`), and `verifyTurnstileToken` returns `true` whenever `TURNSTILE_SECRET_KEY` is unset.
+- **Design decision:** Leave Turnstile **off by default** on provisioned instances so Day-0 `/api/auth/register` and `session-admin` deep configuration work 100% automatically via HTTP (and one unmodified upstream build deploys cleanly to every instance). If an operator explicitly enables Turnstile later, Day-0 setup happens in the browser and ongoing automation runs strictly against Bearer `/api/v1/*`.
 
 ---
 

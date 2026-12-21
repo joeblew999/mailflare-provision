@@ -1,24 +1,25 @@
 # mailflare-provision
 
-Idempotent, deep provisioning for isolated [Mailflare](https://github.com/coworkinc/mailflare) instances — **one product, one domain, one Cloudflare Worker instance** — plus employee onboarding for the native [Mailflare macOS app](https://github.com/hieunc229/mailflare-macos).
+Idempotent, deeply configurable provisioning for [Mailflare](https://github.com/coworkinc/mailflare) on Cloudflare — built so **both our team and anyone else** can deploy, deeply configure, and maintain Mailflare instances cleanly, plus onboard employees onto the native [Mailflare macOS app](https://github.com/hieunc229/mailflare-macos).
 
-Built in pure TypeScript on Web Standards (`fetch`-only core) so the exact same provisioning engine runs:
-- **Locally / in CI** as a CLI with secrets stored in **NodeWarden** (`fnox` / Bitwarden-compatible vault)
-- **As a SaaS product** inside a **Void** Cloudflare Worker (with Cloudflare Workflows), letting any user provision and manage Mailflare instances on their own Cloudflare account.
+Built in pure TypeScript on Web Standards (`fetch`-only core) on **Bun + Vite+ (`vp`)** so the exact same engine runs:
+- **Locally / in CI (`apps/cli`)** — with secrets via **`fnox`** (NodeWarden / Bitwarden, 1Password, macOS Keychain, `age`, AWS/GCP Secrets)
+- **As a public SaaS (`apps/saas`)** — a standard **Void** Cloudflare Worker app (`void/auth`, `void/db`, `void/workflows`) that provisions Mailflare directly into each user's own Cloudflare account.
 
 ## Key principles
 
-- **1 product = 1 domain = 1 isolated Mailflare instance** (own Worker, D1, R2, Queues, Turnstile, custom domain `mail.<domain>`, per-zone scoped `CF_TOKEN`, branding, and Workers AI config).
-- **Shared team directory, per-product specs** — hire or offboard an employee once and converge every product instance idempotently.
-- **Deep configuration via HTTP only** — zero direct D1 SQL, zero Mailflare fork, stock pinned upstream `coworkinc/mailflare` releases (`v0.6.4+`).
+- **1 domain per product instance by default, multi-domain supported** — full isolation (own Worker, D1, R2, 4 Queues, Turnstile, custom domain `mail.<domain>`, per-zone scoped `CF_TOKEN`, branding, and Workers AI config), while also allowing multiple domains on one instance when desired.
+- **Shared team directory, per-instance specs** — hire or offboard an employee once and converge every instance idempotently.
+- **Deep configuration via HTTP only** — zero direct D1 SQL, zero fork required, configurable upstream release (`coworkinc/mailflare` `v0.6.4+`).
 - **Cloudflare Workers AI first-class** — instance-level Workers AI models plus per-mailbox instructions, reviewers, auto-draft limits, and MCP access.
-- **Employee macOS onboarding** — installs/updates `Mailflare.app` (`hieunc229/mailflare-macos`) and sets up revocable JMAP device keys across every product into one unified inbox.
-- **Public repo, zero secrets in git** — real org/product specs live outside this repo; all tokens, keys, and passwords live in NodeWarden (CLI) or encrypted tenant storage (Void SaaS).
+- **Employee macOS onboarding** — installs/updates `Mailflare.app` (`hieunc229/mailflare-macos`) and sets up revocable JMAP device keys across every instance into one unified inbox.
+- **Public repo, zero secrets in git** — real specs live outside this repo; all tokens, keys, and passwords flow through `SecretStore`.
 
 ## Plans
 
-All architecture decisions and implementation phases live in [`plans/`](plans/README.md):
+All architecture decisions, spike findings, and implementation phases live in [`plans/`](plans/README.md):
 
 - [plans/README.md](plans/README.md) — status and plan index
-- [plans/01-architecture.md](plans/01-architecture.md) — system design, config model, ports, Cloudflare/Mailflare/macOS boundaries
-- [plans/02-roadmap.md](plans/02-roadmap.md) — phased build plan from spike to CLI to Void SaaS Worker
+- [plans/01-architecture.md](plans/01-architecture.md) — full architecture, config model, ports, token modes, ownership boundaries, and Void SaaS path
+- [plans/02-roadmap.md](plans/02-roadmap.md) — phased build roadmap (Phase 0 complete → Phase 5 Void SaaS)
+- [plans/03-spike-findings.md](plans/03-spike-findings.md) — verified findings from `coworkinc/mailflare` `v0.6.4`, `hieunc229/mailflare-macos` `v1.8`, and NodeWarden/`fnox`

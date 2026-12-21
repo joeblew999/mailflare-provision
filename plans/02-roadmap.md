@@ -87,9 +87,9 @@ See [04-github-gitops-gui.md](04-github-gitops-gui.md) for the full design.
 - [ ] Add GitHub Actions workflow that builds `coworkinc/mailflare` on each release tag (with a Turnstile site-key placeholder) and publishes a versioned Worker bundle + static assets manifest.
 - [ ] Implement `packages/adapters/cf-api-uploader` (pure `fetch()`): substitutes tenant Turnstile site key in static assets, hashes & uploads via Cloudflare Workers Assets + Script Upload REST API — **zero Wrangler required**.
 - [ ] Implement `packages/core/github` (pure `fetch()` + Web Crypto RS256): GitHub App JWT signing, 1-hour installation token exchange, `GET /user/installations` ownership check, webhook HMAC verification, repo tree/YAML reader, atomic multi-file Git Trees commits, and PR creation/commenting.
-- [ ] Scaffold `apps/saas` with **Void + `fate`** (`vp create fate` → Void template):
-  - `void/auth` (Better Auth, `cookieCache` disabled, rate limiting), `void/db` (Drizzle/D1), in-app Stripe billing, `void deploy`
+- [ ] Scaffold `apps/saas` with **Void + `fate` + `void/live` + `fbtee`** (`vp create fate` → Void template):
+  - `void/auth` (Better Auth, `cookieCache` disabled, rate limiting), `void/db` (Drizzle/D1), `fbtee` i18n (`void-fbtee`), in-app Stripe billing, `void deploy`
   - Encrypted per-tenant `VoidEncryptedSecretStore`
   - GitHub App install/callback flow + 1-click starter config repo initialization (direct commit & PR modes)
-  - **`void/workflows`** running `packages/core` `plan` / `apply` / `verify` directly against each user's own Cloudflare account, streamed to the UI via **`fate` Live Views (SSE)**
-  - Core GUI views: Onboarding Wizard, Fleet Overview, Instance Deep Config, Org Employee Matrix, Plan & Run Stream, and Employee Self-Service Mac QR / MCP / iOS Profile onboarding.
+  - **`void/workflows`** running `packages/core` `plan` / `apply` / `verify` directly against each user's own Cloudflare account, publishing step events to **`void/live`** (`defineLiveStream`, authorized via `onSubscribe`) and streaming straight into **`fate` Live Views**
+  - Core GUI views (localized with `fbtee`): Onboarding Wizard, Fleet Overview, Instance Deep Config, Org Employee Matrix, Plan & Live Run Stream, and Employee Self-Service Mac QR / MCP / iOS Profile onboarding.

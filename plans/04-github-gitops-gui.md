@@ -70,20 +70,21 @@ We use a **GitHub App** — never a classic OAuth App with `repo` scope (which d
 
 ---
 
-## 4. GUI Stack: Void + `fate` (`nkzw-tech/fate`)
+## 4. GUI Stack: Void + `fate` (`nkzw-tech/fate`) + `void/live` + `fbtee`
 
-`apps/saas` is scaffolded with **Void + [`fate`](https://fate.technology)** (`vp create fate` with the Void backend template, React 19.2+ + `react-fate`):
+`apps/saas` is scaffolded with **Void + [`fate`](https://fate.technology)** (`vp create fate` with the Void backend template, React 19.2+ + `react-fate`), **`void/live`** for realtime updates, and **[`fbtee`](https://github.com/nkzw-tech/fbtee)** (via [`void-fbtee`](https://github.com/joeblew999/void-fbtee)) for i18n:
 
-### Why `fate` fits `mailflare-provision` unusually well
-- **First-class Void backend:** `fate` ships an official Void + Vite+ starter (`vp create fate`), sharing the exact Bun / `vp` / `void` toolchain.
+### Why this stack fits `mailflare-provision` unusually well
+- **First-class Void backend:** `fate` ships an official Void + Vite+ starter (`vp create fate`), sharing the exact `vp` / `void` toolchain.
 - **View composition & data masking:** Each UI panel (Instance Health, Workers AI Settings, Employee Matrix, Shared Mailboxes, Mac Onboarding) co-locates its `view<T>()` requirements; `fate` composes them into one request per screen with zero waterfalls and strict TypeScript types.
-- **Live Views over native SSE:** `void/workflows` provisioning runs (`plan`, `apply`, `verify`) publish step-by-step progress events; `fate`'s **Live Views** stream updates over a single native SSE connection straight into the normalized cache — no manual polling or ad-hoc WebSocket glue.
+- **Realtime GUI updates via `void/live` + `fate` Live Views:** `void/workflows` provisioning steps (`plan`, `apply`, `verify`) call `live.publish(...)` on a `defineLiveStream` Durable Object stream (`void/live`); `fate`'s **Live Views** subscribe over one multiplexed SSE connection and merge each step update directly into the normalized cache as provisioning runs — zero polling, automatic reconnection with `lastEventId`.
 - **Optimistic updates & durable mutations:** Edits to employee assignments, shared mailboxes, or AI prompts update immediately in the UI and roll back cleanly if GitHub conflict detection (`sha` mismatch) or validation rejects the commit.
+- **Internationalization (`fbtee` via `void-fbtee`):** All UI copy translated with `nkzw-tech/fbtee`, dates/times formatted with `Temporal`, and numbers/lists with `Intl`, so external users worldwide can use the provisioning GUI in their own language.
 
-### Security checklist for Void + `fate` (from `fate` docs)
+### Security checklist for Void + `fate` + `void/live`
 - Separate production `BETTER_AUTH_SECRET` and `FATE_RECEIPT_KEY` (stored as Worker secrets via `void secret put`, never committed).
-- Disable Better Auth `session.cookieCache` so revoked sessions take effect immediately on the next request; close open Live View SSE streams when workspace membership changes.
-- Enforce **row-level read access** and **subscription authorization** on every `fate` view and Live View stream (scoped strictly to the signed-in user's workspace membership).
+- Disable Better Auth `session.cookieCache` so revoked sessions take effect immediately on the next request.
+- Enforce **row-level read access** on every `fate` view and **topic-level `onSubscribe` authorization** on `void/live` (`allowAnonymousControl: false`, scoped strictly to the signed-in user's workspace membership; close streams when membership changes).
 - Enable Better Auth rate limiting on sign-in endpoints and verify GitHub webhook `X-Hub-Signature-256` HMAC signatures using Web Crypto before processing any webhook.
 
 ---

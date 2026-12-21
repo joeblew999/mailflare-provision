@@ -21,6 +21,7 @@ All architecture decisions, spike findings, and implementation phases live in [`
 
 - [plans/README.md](plans/README.md) — status and plan index
 - [plans/01-architecture.md](plans/01-architecture.md) — locked-in architecture, config model, ports, token modes, secret boundaries, and Void SaaS path
-- [plans/04-github-gitops-gui.md](plans/04-github-gitops-gui.md) — GitHub App least-privilege repo permissions, atomic GitOps workflow, SaaS secret storage, and Void + `fate` + `void/live` + `fbtee` GUI
+- [plans/04-github-gitops-gui.md](plans/04-github-gitops-gui.md) — GitHub App least-privilege repo permissions, atomic GitOps workflow, SaaS secret storage, and Void + `fate` + `void/live` + `fbtee` + `react-aria-components` GUI
+- [plans/05-operations-and-product.md](plans/05-operations-and-product.md) — Day-2 operations, canary upgrades, concurrency locks, safe destroy, backup/DR, pre-flight `doctor`, and SaaS product tiers
 - [plans/02-roadmap.md](plans/02-roadmap.md) — phased build roadmap (Phase 0 complete → Phase 5 Void + `fate` SaaS)
 - [plans/03-spike-findings.md](plans/03-spike-findings.md) — verified code findings from `coworkinc/mailflare` `v0.6.4`, `hieunc229/mailflare-macos` `v1.8`, and NodeWarden/`fnox`

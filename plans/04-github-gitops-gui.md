@@ -88,16 +88,21 @@ A workspace has **one** authoritative secret owner — either **CLI-operated** (
 
 ---
 
-## 5. GUI Stack: Void + `fate` (`nkzw-tech/fate`) + `void/live` + `fbtee`
+## 5. GUI Stack: Void + `fate` + `void/live` + `fbtee` + `React Aria Components`
 
-`apps/saas` is scaffolded with **Void + [`fate`](https://fate.technology)** (`vp create fate` with the Void backend template, React 19.2+ + `react-fate`), **`void/live`** for realtime updates, and **[`fbtee`](https://github.com/nkzw-tech/fbtee)** directly for i18n:
+`apps/saas` is scaffolded with **Void + [`fate`](https://fate.technology)** (`vp create fate` with the Void backend template, React 19.3+ + `react-fate` + `void-fate`), **`void/live`** for realtime updates, **[`fbtee`](https://github.com/nkzw-tech/fbtee)** directly for i18n (pre-wired in `create-fate`), and **`react-aria-components`** + **Tailwind CSS v4** for a purpose-built control-plane UI kit:
 
-### Why this stack fits `mailflare-provision` unusually well
-- **First-class Void backend:** `fate` ships an official Void + Vite+ starter (`vp create fate`), sharing the exact `vp` / `void` toolchain.
+### Why this stack fits `mailflare-provision`
+- **First-class Void backend:** `vp create fate` (Void template) pre-wires `void`, `@void/react`, `void-fate`, `react-fate`, `fbtee` v7 (`@nkzw/vite-plugin-fbtee`), Tailwind CSS v4, `class-variance-authority`, `clsx`, `tailwind-merge`, `lucide-react`, and `@nkzw/stack`.
 - **View composition & data masking:** Each UI panel (Instance Health, Workers AI Settings, Employee Matrix, Shared Mailboxes, Mac Onboarding) co-locates its `view<T>()` requirements; `fate` composes them into one request per screen with zero waterfalls and strict TypeScript types.
 - **Realtime GUI updates via `void/live` + `fate` Live Views:** `void/workflows` provisioning steps (`plan`, `apply`, `verify`) call `live.publish(...)` on a `defineLiveStream` Durable Object stream (`void/live`); `fate`'s **Live Views** subscribe over one multiplexed SSE connection and merge each step update directly into the normalized cache as provisioning runs — zero polling, automatic reconnection with `lastEventId`.
 - **Optimistic updates & durable mutations:** Edits to employee assignments, shared mailboxes, or AI prompts update immediately in the UI and roll back cleanly if GitHub conflict detection (`sha` mismatch) or validation rejects the commit.
-- **Internationalization (`fbtee`):** All UI copy translated directly with [`nkzw-tech/fbtee`](https://github.com/nkzw-tech/fbtee) (plus `Intl` / `Temporal` for dates, times, and numbers), so external users worldwide can use the provisioning GUI in their own language.
+- **UI Component System — `react-aria-components` + Tailwind v4 + bespoke `src/ui/` kit:**
+  - Chosen over generic template kits specifically for a **dense, keyboard-first DevOps / GitOps control plane** (Linear / Cloudflare Dashboard aesthetic):
+  - Provides production-grade headless primitives that simpler libraries omit: accessible keyboard-navigable **`Table`** (Org Employee × Instance Matrix), **`Tree` / `DisclosureGroup`** (live `+ / ~ / -` Plan & YAML Diff inspector), **`TagGroup` & `ComboBox`** (domains, aliases, employee groups, Workers AI model pickers), **`AlertDialog`** (destructive approval gates), and a global **`⌘K` Command Palette**.
+  - **Native i18n & RTL pairing with `fbtee`:** `react-aria-components`'s `I18nProvider` syncs directly with `fbtee`'s active locale — giving automatic RTL layout mirroring, localized ARIA labels, and international keyboard semantics across all languages Mailflare supports.
+  - **Clean Tailwind v4 styling:** Styled via `data-*` interaction states (`data-[focus-visible]`, `data-[selected]`, `data-[invalid]`) with `@nkzw/stack`, `cva`, and `lucide-react` — full source ownership, tiny edge SSR footprint, and zero third-party untranslatable strings.
+- **Internationalization (`fbtee`):** All UI copy translated directly with [`nkzw-tech/fbtee`](https://github.com/nkzw-tech/fbtee) (plus `Intl` / `Temporal` for dates, times, and numbers), built into the template's `fbtee:collect` / `fbtee:translate` scripts.
 
 ### Security & RBAC checklist for Void + `fate` + `void/live`
 - **3-tier workspace RBAC:** Enforce `owner` (full control + billing + Cloudflare/GitHub linking + destructive approvals), `maintainer` (config edits, `plan`, non-destructive `apply`, PRs), and `employee` (strictly limited to **Self-Service Mac & iOS Onboarding** for their own assigned instances — zero access to org configs, tokens, or `apply`).

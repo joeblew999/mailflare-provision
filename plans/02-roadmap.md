@@ -48,7 +48,7 @@ Verified findings recorded in [03-spike-findings.md](03-spike-findings.md):
   - Fetches stock upstream `coworkinc/mailflare` (or configured `mailflare.repo` @ `ref`) cached locally, built **once** across all instances
   - Generates per-instance `wrangler.generated.jsonc` with all `v0.6.4` bindings (`DB`, `BUCKET`, 4 Queues, `AI`, `EMAIL`, `IMAGES`, 5 rate limits, crons, `CF_EMAIL_WORKER_NAME`, `APP_URL`, OIDC vars)
   - Uploads built Worker to each instance's target Cloudflare account.
-- [ ] Wire `apps/cli` commands: `tokens guide`, `plan`, `apply`, `deploy` (`--instance <slug>` or `--all`, bounded concurrency).
+- [ ] Wire `apps/cli` commands: `doctor`, `tokens guide`, `plan`, `apply`, `deploy`, `upgrade` (backup → canary → migrate → verify), `destroy` (`--confirm-destroy <slug>`, keeps D1/R2 unless `--purge-data`) supporting `--instance <slug>` or `--all` with bounded concurrency.
 - [ ] Prove end-to-end against our separate private user config repo (Customer #1) on a disposable test domain: infra created, second `plan` shows zero diff.
 
 ---
@@ -59,10 +59,10 @@ Verified findings recorded in [03-spike-findings.md](03-spike-findings.md):
   - **`public-v1` client (Bearer Admin API key):** domains, DNS audit/setup, accounts, mailboxes, plugins, backups, storage
   - **`session-admin` client (Primary Admin session cookie + `Origin: <APP_URL>`, pinned to `v0.6.4`):** Day-0 `/setup` + migrations + primary admin, branding/general, modular apps, spam filter, **Cloudflare Workers AI** (`PUT /api/admin/agent`), **shared-mailbox AI assistant** (`PUT /api/agent/settings`), shared-mailbox signatures/rules/templates, domain routing rules, deliverability (DMARC/MTA-STS/TLS-RPT), webhooks, optional license activation (`POST /api/licenses/activate`), and triggering password-reset onboarding emails to `personalEmail` on new accounts (zero stored employee passwords).
 - [ ] Implement stateless `packages/core/reconcile` (`plan`, `apply`, `verify`):
-  - Unified walk so `plan` and `apply` never disagree
+  - Unified walk with strict ordering (Domain + DNS/Sending verified before employee reset emails; single cached admin session per run respecting `LOGIN_RATE_LIMIT`)
   - Respects admin-owned vs personal-mailbox boundary (never touches personal folders/rules/signatures/AI prompts)
-  - Explicit guardrails (`--confirm-mx` before replacing MX records, `--confirm-destroy` before removals/restores)
-  - End-to-end `verify`: Worker health, Workers AI `cloudflareAvailable`, MX/SPF/DKIM/DMARC `ok`, JMAP `/jmap/session`, latest backup healthy.
+  - Supports `status: archived` soft retire, explicit guardrails (`--confirm-mx`, `--confirm-destroy`), and safe `upgrade` (pre-upgrade backup → canary → Worker version deploy → `POST /api/admin/migrations` → `verify` circuit breaker)
+  - End-to-end `verify`: Worker health, Workers AI `cloudflareAvailable`, MX/SPF/DKIM/DMARC `ok`, JMAP `/jmap/session`, latest backup <48h old.
 - [ ] Add full in-memory conformance test suite in `vp test` (create → converge → edit → offboard → zero drift on re-apply).
 
 ---
@@ -85,9 +85,10 @@ See [04-github-gitops-gui.md](04-github-gitops-gui.md) for the full design.
 
 - [ ] **Phase 5.0 (Go/No-Go Spike):** Build `coworkinc/mailflare` `v0.6.4` once in GitHub Actions and verify deploying its vinext assets + `RealtimeHub` Durable Object migrations via pure `fetch()` (`packages/adapters/cf-api-uploader`). If Cloudflare's REST API blocks any vinext/DO step, lock in the **`void/sandbox`** (`wrangler deploy` in container) adapter instead before building `apps/saas`.
 - [ ] Implement `packages/core/github` (pure `fetch()` + Web Crypto RS256): GitHub App JWT signing, 1-hour installation token exchange, `GET /user/installations` ownership check, webhook HMAC verification, `GitHubAppConfigRepo` implementing `ConfigRepo`, atomic multi-file Git Trees commits, and PR creation/commenting.
-- [ ] Scaffold `apps/saas` with **Void + `fate` + `void/live` + `fbtee`** (`vp create fate` → Void template):
-  - `void/auth` (Better Auth, `cookieCache` disabled, rate limiting) + 3-role workspace RBAC (`owner` / `maintainer` / `employee`), `void/db` (Drizzle/D1), `fbtee` i18n (`nkzw-tech/fbtee`), in-app Stripe billing, `void deploy`
+- [ ] Scaffold `apps/saas` with **Void + `fate` + `void/live` + `fbtee` + `react-aria-components`** (`vp create fate` → Void template):
+  - `void/auth` (Better Auth, `cookieCache` disabled, rate limiting) + 3-role workspace RBAC (`owner` / `maintainer` / `employee`), `void/db` (Drizzle/D1), `fbtee` i18n (`nkzw-tech/fbtee`) + `react-aria-components` `I18nProvider` (RTL-ready), bespoke `src/ui/` kit on Tailwind v4 + `@nkzw/stack` + `lucide-react`, in-app Stripe billing, `void deploy`
   - **`VoidEncryptedSecretStore`** in Void D1 (`tenant_secrets` table, per-workspace AES-256-GCM DEK + AAD wrapped by rotatable `SECRETS_MASTER_KEY_V*`, crypto-shredding on workspace delete, optional one-time non-stored Cloudflare Deploy Token)
+  - Per-instance active-run locking + GitHub webhook commit-SHA loop guard + daily scheduled `verify` drift/backup cron with owner alerts
   - GitHub App install/callback flow + 1-click starter config repo initialization (direct commit & PR modes)
-  - **`void/workflows`** running `packages/core` `plan` / `apply` / `verify` directly against each user's own Cloudflare account, publishing step events to **`void/live`** (`defineLiveStream`, authorized via `onSubscribe`) and streaming straight into **`fate` Live Views**
-  - Core GUI views (localized with `fbtee`): Onboarding Wizard, Fleet Overview, Instance Deep Config, Org Employee Matrix, Plan & Live Run Stream, and Employee Self-Service Mac QR / MCP / iOS Profile onboarding.
+  - **`void/workflows`** running `packages/core` `plan` / `apply` / `upgrade` / `verify` directly against each user's own Cloudflare account, publishing step events to **`void/live`** (`defineLiveStream`, authorized via `onSubscribe`) and streaming straight into **`fate` Live Views**
+  - Core GUI views (keyboard-first with `⌘K` palette, localized with `fbtee`): Onboarding Wizard, Fleet Overview, Instance Deep Config, Org Employee Matrix (`Table`), Plan & Live Run Stream (`Tree` diff + approval `AlertDialog`), and Employee Self-Service Mac QR / MCP / iOS Profile onboarding.

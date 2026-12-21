@@ -10,7 +10,7 @@ Phased delivery plan for `mailflare-provision`. Each phase ends with a verifiabl
 
 Verify the 5 unknowns from [01-architecture.md](01-architecture.md#open-spikes-to-verify-in-phase-0) before writing provisioning code:
 
-- [ ] Audit `hieunc229/mailflare` `v0.6.4` HTTP API routes for every deep-config area (setup, migrations, general/branding, modular apps, Cloudflare Workers AI, spam filter, backups, deliverability/MTA-STS/DMARC, domains, accounts, mailboxes, shared access, aliases, routing rules, signatures, templates, webhooks, MCP keys, license activation, OIDC SSO, device login).
+- [ ] Audit `coworkinc/mailflare` `v0.6.4` HTTP API routes (and [`coworkinc/skills`](https://github.com/coworkinc/skills) + [`coworkinc/plugins`](https://github.com/coworkinc/plugins)) for every deep-config area (setup, migrations, general/branding, modular apps & plugins, Cloudflare Workers AI, spam filter, backups, deliverability/MTA-STS/DMARC, domains, accounts, mailboxes, shared access, aliases, routing rules, signatures, templates, webhooks, MCP keys, license activation, OIDC SSO, device login).
 - [ ] Verify whether `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is build-time or runtime in `v0.6.4` and check `CF_EMAIL_WORKER_NAME` behavior on non-default Worker names.
 - [ ] Verify Mailflare Team license behavior for multi-instance single-domain deployments.
 - [ ] Inspect `hieunc229/mailflare-macos` (`v1.8`) source to document its exact QR code payload, URL scheme, Keychain keys, and account/MCP configuration format.
@@ -45,7 +45,7 @@ Verify the 5 unknowns from [01-architecture.md](01-architecture.md#open-spikes-t
   - Persistent VAPID keypair generation (Web Crypto P-256) saved in `SecretStore`
   - Worker Custom Domain (`mail.<domain>`) attachment and Worker secrets sync.
 - [ ] Implement `packages/adapters/wrangler-uploader`:
-  - Downloads stock upstream `hieunc229/mailflare` at pinned tag (cached locally, built **once** for all products)
+  - Downloads stock upstream `coworkinc/mailflare` at pinned tag (cached locally, built **once** for all products)
   - Generates per-product `wrangler.generated.jsonc` with all bindings (`DB`, `BUCKET`, 4 Queues, `AI`, `EMAIL`, `IMAGES`, 5 rate limits, crons, `CF_EMAIL_WORKER_NAME`, `APP_URL`, OIDC vars)
   - Uploads built Worker to each product's target Cloudflare account.
 - [ ] Wire `apps/cli` commands: `plan`, `apply`, `deploy` (supports `--product <slug>` and `--all` with bounded concurrency).
@@ -84,7 +84,7 @@ Verify the 5 unknowns from [01-architecture.md](01-architecture.md#open-spikes-t
 
 ## Phase 5 — Zero-Wrangler Artifact Deploy & Void SaaS Worker
 
-- [ ] Add GitHub Actions workflow that builds stock upstream `hieunc229/mailflare` on each release tag and publishes a versioned Worker bundle + static assets manifest (for R2 / GitHub Release).
+- [ ] Add GitHub Actions workflow that builds stock upstream `coworkinc/mailflare` on each release tag and publishes a versioned Worker bundle + static assets manifest (for R2 / GitHub Release).
 - [ ] Implement `packages/adapters/cf-api-uploader` (pure `fetch()`): uploads pre-built Mailflare assets + Worker script + bindings + Durable Object migrations directly via Cloudflare REST API — **zero Wrangler required**.
 - [ ] Scaffold `apps/saas` as a **Void** Cloudflare Worker app (`void init`):
   - Multi-tenant auth, billing/plans, and UI via Void

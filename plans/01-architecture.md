@@ -4,7 +4,7 @@ Status: doing
 
 ## Goal
 
-Provide an easy, idempotent, deeply configurable provisioning system for running isolated [Mailflare](https://github.com/hieunc229/mailflare) instances — **one product, one domain, one Mailflare instance** — across all employees, with:
+Provide an easy, idempotent, deeply configurable provisioning system for running isolated [Mailflare](https://github.com/coworkinc/mailflare) instances — **one product, one domain, one Mailflare instance** — across all employees, with:
 
 - **Deep Mailflare configuration** (branding, modular apps, Cloudflare Workers AI, per-mailbox AI assistant instructions/reviewers/auto-drafts, backups, spam protection, deliverability/MTA-STS/DMARC, OIDC SSO, accounts, personal & shared mailboxes, aliases, signatures, inbox & domain routing rules, templates, webhooks, MCP keys).
 - **Employee Mac app onboarding** for the native [`hieunc229/mailflare-macos`](https://github.com/hieunc229/mailflare-macos) client (unified inbox across all product instances + MCP integration).
@@ -21,7 +21,7 @@ OpenTofu is a native Go binary with provider plugins and local/remote state file
 ### Why not the previous `mailflare-control` approach?
 - Avoids ~9,000 LOC of custom multi-tenant fleet/router/GDPR machinery when **1 product = 1 domain = 1 instance** removes the need for a front-door router entirely.
 - Avoids direct D1 SQL (`live.ts`) that breaks on upstream schema changes.
-- Avoids maintaining a custom Mailflare fork + 1 GB git submodule — targets **stock upstream `hieunc229/mailflare` GitHub releases** (`v0.6.4+`).
+- Avoids maintaining a custom Mailflare fork + 1 GB git submodule — targets **stock upstream `coworkinc/mailflare` GitHub releases** (`v0.6.4+`) and official [`coworkinc/plugins`](https://github.com/coworkinc/plugins).
 - Avoids committing plaintext passwords/keys to git — all secrets live in **NodeWarden** (CLI) or encrypted **Void** storage (SaaS).
 
 ---

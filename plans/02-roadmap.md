@@ -48,7 +48,7 @@ Verified findings recorded in [03-spike-findings.md](03-spike-findings.md):
   - Fetches stock upstream `coworkinc/mailflare` (or configured `mailflare.repo` @ `ref`) cached locally, built **once** across all instances
   - Generates per-instance `wrangler.generated.jsonc` with all `v0.6.4` bindings (`DB`, `BUCKET`, 4 Queues, `AI`, `EMAIL`, `IMAGES`, 5 rate limits, crons, `CF_EMAIL_WORKER_NAME`, `APP_URL`, OIDC vars)
   - Uploads built Worker to each instance's target Cloudflare account.
-- [ ] Wire `apps/cli` commands: `doctor`, `tokens guide`, `plan`, `apply`, `deploy`, `upgrade` (backup → canary → migrate → verify), `destroy` (`--confirm-destroy <slug>`, keeps D1/R2 unless `--purge-data`) supporting `--instance <slug>` or `--all` with bounded concurrency.
+- [ ] Wire `apps/cli` commands (all supporting `--json` output for teammates, CI, and AI agents): `doctor`, `tokens guide`, `plan`, `apply`, `deploy`, `upgrade` (backup → canary → migrate → verify), `rollback`, `destroy` (`--confirm-destroy <slug>`, keeps D1/R2 unless `--purge-data`), `onboard invite`, supporting `--instance <slug>` or `--all` with bounded concurrency.
 - [ ] Prove end-to-end against our separate private user config repo (Customer #1) on a disposable test domain: infra created, second `plan` shows zero diff.
 
 ---

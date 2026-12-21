@@ -88,7 +88,7 @@ See [04-github-gitops-gui.md](04-github-gitops-gui.md) for the full design.
 - [ ] Implement `packages/adapters/cf-api-uploader` (pure `fetch()`): substitutes tenant Turnstile site key in static assets, hashes & uploads via Cloudflare Workers Assets + Script Upload REST API — **zero Wrangler required**.
 - [ ] Implement `packages/core/github` (pure `fetch()` + Web Crypto RS256): GitHub App JWT signing, 1-hour installation token exchange, `GET /user/installations` ownership check, webhook HMAC verification, repo tree/YAML reader, atomic multi-file Git Trees commits, and PR creation/commenting.
 - [ ] Scaffold `apps/saas` with **Void + `fate` + `void/live` + `fbtee`** (`vp create fate` → Void template):
-  - `void/auth` (Better Auth, `cookieCache` disabled, rate limiting), `void/db` (Drizzle/D1), `fbtee` i18n (`void-fbtee`), in-app Stripe billing, `void deploy`
+  - `void/auth` (Better Auth, `cookieCache` disabled, rate limiting), `void/db` (Drizzle/D1), `fbtee` i18n (`nkzw-tech/fbtee`), in-app Stripe billing, `void deploy`
   - Encrypted per-tenant `VoidEncryptedSecretStore`
   - GitHub App install/callback flow + 1-click starter config repo initialization (direct commit & PR modes)
   - **`void/workflows`** running `packages/core` `plan` / `apply` / `verify` directly against each user's own Cloudflare account, publishing step events to **`void/live`** (`defineLiveStream`, authorized via `onSubscribe`) and streaming straight into **`fate` Live Views**

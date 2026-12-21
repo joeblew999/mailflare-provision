@@ -190,10 +190,10 @@ Our CLI command `mailflare-provision mac setup --employee <id>` will:
 
 ## Future Void SaaS Path (Why Phase 5 Needs Zero Rewrite)
 
-When turned into a public SaaS product on a **Void Cloudflare Worker**:
-- **Auth, billing, orgs/teams, UI:** Provided by Void (`vp dev`, `void deploy`, Better Auth, Drizzle/D1).
-- **Execution:** A **Cloudflare Workflow** runs `packages/core`'s exact `plan()` / `apply()` / `verify()` steps with automatic retries and durable progress streaming to the UI.
-- **Worker deployment without Wrangler:** Uses `packages/adapters/cf-api-uploader` to upload pre-built versioned Mailflare release bundles (built once per upstream release by GitHub Actions in this repo and stored in R2) directly to the customer's Cloudflare account via Cloudflare's Workers Assets + Script Upload REST API.
+When turned into a public SaaS product, `apps/saas` is a standard **Void app** on Cloudflare Workers (built with the Void SDK + Vite+, just like our other Void apps — **no separate Void Platform cluster required**):
+- **Auth, DB, UI & Deploy:** Provided by the Void SDK (`void/auth` Better Auth, `void/db` Drizzle/D1, React pages, `vp dev`, `vp check`, `void deploy`). Billing is added in-app (e.g. Stripe / Better Auth billing plugin), since Void itself does not handle subscription billing.
+- **Execution:** **`void/workflows`** (`defineWorkflow`, backed by Cloudflare Workflows) runs `packages/core`'s exact `plan()` / `apply()` / `verify()` steps durably with retries and live progress streaming to the UI — avoiding Worker request timeouts.
+- **Worker deployment without Wrangler:** Uses `packages/adapters/cf-api-uploader` to upload pre-built versioned Mailflare release bundles (built once per upstream release by GitHub Actions in this repo and stored in R2) directly to each customer's own Cloudflare account (BYO-Cloudflare) or a shared operator account via Cloudflare's Workers Assets + Script Upload REST API.
 - **Secrets:** Swaps `NodeWardenSecretStore` for `VoidEncryptedSecretStore` (encrypted per-tenant D1/R2/Secrets Store).
 
 ---

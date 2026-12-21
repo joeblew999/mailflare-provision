@@ -21,5 +21,6 @@ All architecture decisions, spike findings, and implementation phases live in [`
 
 - [plans/README.md](plans/README.md) — status and plan index
 - [plans/01-architecture.md](plans/01-architecture.md) — full architecture, config model, ports, token modes, ownership boundaries, and Void SaaS path
-- [plans/02-roadmap.md](plans/02-roadmap.md) — phased build roadmap (Phase 0 complete → Phase 5 Void SaaS)
+- [plans/04-github-gitops-gui.md](plans/04-github-gitops-gui.md) — GitHub App least-privilege repo permissions, atomic GitOps workflow, and Void + `fate` web GUI
+- [plans/02-roadmap.md](plans/02-roadmap.md) — phased build roadmap (Phase 0 complete → Phase 5 Void + `fate` SaaS)
 - [plans/03-spike-findings.md](plans/03-spike-findings.md) — verified findings from `coworkinc/mailflare` `v0.6.4`, `hieunc229/mailflare-macos` `v1.8`, and NodeWarden/`fnox`

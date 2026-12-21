@@ -146,9 +146,10 @@ mailflare-provision/
 ├── packages/
 │   ├── core/                     # ZERO Node APIs — pure TS + fetch() + Web Crypto
 │   │   ├── schema/               # Zod schemas & spec merger (defaults + employees + instance)
-│   │   ├── ports/                # SecretStore, WorkerUploader, Logger
+│   │   ├── ports/                # SecretStore, WorkerUploader, ConfigRepo, Logger
 │   │   ├── cloudflare/           # Idempotent CF REST client + prefilled token URL builder
 │   │   ├── mailflare/            # HTTP-only Mailflare client (public-v1 + session-admin)
+│   │   ├── github/               # GitHub App RS256 JWT + atomic Git Trees API client
 │   │   ├── reconcile/            # Stateless plan() / apply() / verify() engine
 │   │   └── macos/                # Employee onboarding bundle & JMAP device key minting
 │   └── adapters/
@@ -158,7 +159,7 @@ mailflare-provision/
 │       └── cf-api-uploader/      # Pure-fetch WorkerUploader (Assets + Script API) for SaaS
 ├── apps/
 │   ├── cli/                      # Local & CI CLI (plan, apply, verify, deploy, tokens, mac)
-│   └── saas/                     # Phase 5: Void Cloudflare Worker SaaS + void/workflows
+│   └── saas/                     # Phase 5: Void + fate Cloudflare Worker GUI + void/workflows
 └── .github/workflows/            # CI (vp check, vp test) + Mailflare release artifact builder
 ```
 
@@ -216,10 +217,10 @@ CLI workflow (`mailflare-provision mac ...`):
 
 ---
 
-## Future Void SaaS Path (Why Phase 5 Needs Zero Rewrite)
+## Future Void + `fate` SaaS & GitHub GitOps Path
 
-`apps/saas` is a standard **Void app** on Cloudflare Workers (Void SDK + Vite+ — no separate Void Platform cluster required):
-- **Auth, DB, UI & Deploy:** `void/auth` (Better Auth), `void/db` (Drizzle/D1), React pages, `vp dev`, `vp check`, `void deploy`. Subscription billing is integrated in-app (e.g. Stripe).
-- **Execution:** **`void/workflows`** (`defineWorkflow`, Cloudflare Workflows) executes `packages/core`'s `plan()` / `apply()` / `verify()` durably with retries and live progress streaming.
-- **Zero-Wrangler deploy:** `packages/adapters/cf-api-uploader` deploys pre-built versioned Mailflare release bundles (built once per upstream release in GitHub Actions, substituting each tenant's Turnstile site key placeholder at upload time) directly into each customer's own Cloudflare account via Cloudflare's Workers Assets + Script Upload REST API.
+Full specification in [04-github-gitops-gui.md](04-github-gitops-gui.md). Summary:
+- **GitHub App GitOps:** Users connect **only their single private config repo** via a GitHub App (short-lived 1-hour RS256 installation tokens, atomic multi-file commits or PR mode, push/PR webhooks). GitHub remains the single source of truth for both CLI and GUI.
+- **Void + [`fate`](https://github.com/nkzw-tech/fate) GUI (`apps/saas`):** Built on the official Void + `fate` starter (`void/auth`, `void/db`, `void/workflows`, React 19.2+ `react-fate` views, normalized cache, optimistic updates, **Live Views over SSE** for streaming provisioning runs, and in-app Stripe billing — no Void Platform cluster required).
+- **Zero-Wrangler deploy:** `packages/adapters/cf-api-uploader` deploys pre-built versioned Mailflare release bundles (substituting each tenant's Turnstile site key placeholder at upload time) directly into each user's own Cloudflare account via Cloudflare's Workers Assets + Script Upload REST API.
 - **Secrets:** `VoidEncryptedSecretStore` replaces `FnoxSecretStore`.

@@ -80,12 +80,16 @@ Verified findings recorded in [03-spike-findings.md](03-spike-findings.md):
 
 ---
 
-## Phase 5 — Zero-Wrangler Artifact Deploy & Void SaaS Worker
+## Phase 5 — Zero-Wrangler Artifact Deploy, GitHub App GitOps & Void + `fate` GUI
+
+See [04-github-gitops-gui.md](04-github-gitops-gui.md) for the full design.
 
 - [ ] Add GitHub Actions workflow that builds `coworkinc/mailflare` on each release tag (with a Turnstile site-key placeholder) and publishes a versioned Worker bundle + static assets manifest.
 - [ ] Implement `packages/adapters/cf-api-uploader` (pure `fetch()`): substitutes tenant Turnstile site key in static assets, hashes & uploads via Cloudflare Workers Assets + Script Upload REST API — **zero Wrangler required**.
-- [ ] Scaffold `apps/saas` as a standard **Void** Cloudflare Worker app (`void init`):
-  - `void/auth` (Better Auth), `void/db` (Drizzle/D1), React UI, in-app Stripe billing, `void deploy`
+- [ ] Implement `packages/core/github` (pure `fetch()` + Web Crypto RS256): GitHub App JWT signing, 1-hour installation token exchange, `GET /user/installations` ownership check, webhook HMAC verification, repo tree/YAML reader, atomic multi-file Git Trees commits, and PR creation/commenting.
+- [ ] Scaffold `apps/saas` with **Void + `fate`** (`vp create fate` → Void template):
+  - `void/auth` (Better Auth, `cookieCache` disabled, rate limiting), `void/db` (Drizzle/D1), in-app Stripe billing, `void deploy`
   - Encrypted per-tenant `VoidEncryptedSecretStore`
-  - **`void/workflows`** running `packages/core` `plan` / `apply` / `verify` directly against each customer's own Cloudflare account with live status updates
-  - Self-serve employee onboarding page generating Mac app QR codes & MCP configs.
+  - GitHub App install/callback flow + 1-click starter config repo initialization (direct commit & PR modes)
+  - **`void/workflows`** running `packages/core` `plan` / `apply` / `verify` directly against each user's own Cloudflare account, streamed to the UI via **`fate` Live Views (SSE)**
+  - Core GUI views: Onboarding Wizard, Fleet Overview, Instance Deep Config, Org Employee Matrix, Plan & Run Stream, and Employee Self-Service Mac QR / MCP / iOS Profile onboarding.

@@ -10,3 +10,4 @@ coverage/
 fnox.toml
 *.tsbuildinfo
 .DS_Store
+!.vscode/settings.json

@@ -1,0 +1,46 @@
+# Example org defaults — copy to your private config repo's `org/defaults.yaml`.
+# Never commit real Cloudflare account IDs, domains, or employee emails to this public repo.
+
+mailflare:
+  repo: coworkinc/mailflare
+  ref: v0.6.4
+
+macos:
+  repo: hieunc229/mailflare-macos
+  version: "1.8"
+
+cloudflare:
+  accountId: "00000000000000000000000000000000"
+  # Use "auto-mint" for internal CLI ops with Account API Tokens: Edit,
+  # or "two-token" for least-privilege guided token setup.
+  tokenMode: two-token
+
+ai:
+  enabled: true
+  provider: cloudflare
+  models:
+    - "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+    - "@cf/openai/gpt-oss-120b"
+  defaultModel: "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+
+apps:
+  email: true
+  calendar: true
+  booking: true
+  drive: true
+  contacts: true
+  calls: false
+
+backups:
+  enabled: true
+  schedule: daily
+  retentionDays: 30
+
+spam:
+  enabled: true
+  level: standard
+
+deliverability:
+  dmarcPolicy: quarantine
+  dmarcReports: true
+  mtaSts: testing

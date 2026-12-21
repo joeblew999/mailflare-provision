@@ -1,0 +1,75 @@
+# Example single-domain product instance (recommended default: 1 product = 1 domain = 1 instance).
+slug: acme-app
+status: active
+canary: true
+
+domains:
+  - acme-app.example
+
+branding:
+  appName: Acme App Mail
+  outboundAttachmentMaxMb: 25
+  driveStorageLimitGb: 10
+
+apps:
+  calls: true
+
+members:
+  groups:
+    - founders
+    - support
+  overrides:
+    bob:
+      aliases:
+        - helpdesk
+
+sharedMailboxes:
+  - localPart: support
+    displayName: Acme App Support
+    aliases:
+      - help
+    members:
+      - employeeId: alice
+        permission: full_access
+      - employeeId: bob
+        permission: send_as
+    signature: |
+      Best regards,
+      Acme App Support
+    folders:
+      - Escalations
+      - Billing
+    templates:
+      - name: Ack
+        subject: "We received your request"
+        body: "Thanks for reaching out — our team is looking into this now."
+    ai:
+      enabled: true
+      autoDraftEnabled: true
+      reviewerEmployeeId: bob
+      dailyLimit: 50
+      instructions: |
+        Draft concise, helpful replies for Acme App customers.
+        Never promise refunds or timeline commitments without human review.
+
+domainRoutingRules:
+  - name: Reject noreply inbound
+    match:
+      type: literal
+      field: to
+      value: noreply@acme-app.example
+    action: reject
+
+webhooks:
+  - url: https://hooks.acme-app.example/mailflare
+    events:
+      - message.inbound
+
+mcp:
+  - name: support-assistant
+    scope: shared
+    permissions:
+      - mail:read
+      - mail:draft
+    mailboxes:
+      - support@acme-app.example

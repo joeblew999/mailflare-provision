@@ -1,0 +1,5 @@
+[tools]
+bun = "latest"
+node = "latest"
+vp = "1.8.0"
+fnox = "latest"

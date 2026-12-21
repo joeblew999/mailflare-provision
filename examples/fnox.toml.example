@@ -1,0 +1,23 @@
+# Example fnox configuration for CLI workspaces.
+# Copy to `fnox.toml` in your private config repository (never commit secrets).
+#
+# Our team uses NodeWarden (Bitwarden-compatible vault, profile "NodeWarden").
+# External CLI users can swap `type = "bitwarden"` for any fnox provider:
+#   - `age` (local encrypted file)
+#   - `keychain` (macOS Keychain)
+#   - `1password`
+#   - `aws-sm` / `gcp-sm`
+
+[providers.shared]
+type = "bitwarden"
+profile = "NodeWarden"
+folder = "Shared"
+
+[providers.project]
+type = "bitwarden"
+profile = "NodeWarden"
+folder = "Projects/mailflare-provision"
+
+[secrets]
+# Provisioner / deploy token (shared across instances or overridden per account).
+CLOUDFLARE_API_TOKEN = { provider = "shared", value = "CLOUDFLARE_API_TOKEN" }

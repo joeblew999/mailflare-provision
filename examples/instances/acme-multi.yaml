@@ -1,0 +1,29 @@
+# Example multi-domain instance on a separate Cloudflare account (optional pattern for external users).
+slug: acme-multi
+status: active
+
+domains:
+  - acme-docs.example
+  - acme-status.example
+
+cloudflare:
+  accountId: "11111111111111111111111111111111"
+  jurisdiction: eu
+
+branding:
+  appName: Acme Docs Mail
+
+members:
+  employees:
+    - alice
+  overrides:
+    alice:
+      useAllDomains: true
+
+sharedMailboxes:
+  - localPart: hello
+    domain: acme-docs.example
+    displayName: Acme Docs
+    members:
+      - employeeId: alice
+        permission: full_access

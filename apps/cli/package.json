@@ -1,0 +1,14 @@
+{
+  "name": "@mailflare-provision/cli",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "mailflare-provision": "./src/main.ts"
+  },
+  "type": "module",
+  "dependencies": {
+    "@mailflare-provision/adapter-fnox": "workspace:*",
+    "@mailflare-provision/adapter-local-fs": "workspace:*",
+    "@mailflare-provision/core": "workspace:*"
+  }
+}

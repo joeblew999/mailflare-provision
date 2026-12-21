@@ -19,17 +19,18 @@ Verified findings recorded in [03-spike-findings.md](03-spike-findings.md):
 
 ---
 
-## Phase 1 — Repo Scaffold, Schemas & Universal `fnox` SecretStore
+## Phase 1 — Repo Scaffold, Schemas & Universal `fnox` SecretStore — Done 2026-12-21
 
-- [ ] Initialize monorepo with **Bun + Vite+ (`vp`) + TypeScript** (`vp check`, `vp test`, strict no-type-assertion lint rules).
-- [ ] Create `packages/core/schema`:
+- [x] Initialize monorepo with **Bun + Vite+ (`vp`) + TypeScript** (`vp check`, `vp test`, strict no-type-assertion lint rules, Worker-safety import guard on `packages/core`).
+- [x] Create `packages/core/schema`:
   - Zod schemas for `org/defaults.yaml`, `org/employees.yaml`, and `instances/<slug>.yaml` (`domains: [...]` with 1 domain default, multi-domain supported; configurable `mailflare.repo` + `ref`; 2 token modes: `auto-mint` | `two-token`; admin-owned instance & shared-mailbox deep config)
   - Deterministic spec resolver merging org defaults + filtered employees + instance overrides into `InstanceDesiredState`
   - Unit tests covering validation errors, 1-domain & multi-domain instances, multi-account overrides, employee group resolution, and offboarding (`disabled: true`).
-- [ ] Create `examples/` with sanitized specs (`acme-app.example`, `acme-multi.example`) and `fnox.toml.example` (NodeWarden profile template + comments for other `fnox` providers) validated by `vp test`.
-- [ ] Create `packages/core/ports` (`SecretStore`, `WorkerUploader`, `ConfigRepo`, `Logger`) plus `InMemorySecretStore` and `InMemoryConfigRepo` for tests.
-- [ ] Create `packages/adapters/fnox` implementing `SecretStore` over `fnox` (`FNOX_NON_INTERACTIVE=1`) — works with NodeWarden for our team and any `fnox` backend for external CLI users.
-- [ ] Add GitHub Actions CI workflow running `vp check` and `vp test` on every push/PR.
+- [x] Create `examples/` with sanitized specs (`acme-app.example`, `acme-multi.example`) and `fnox.toml.example` (NodeWarden profile template + comments for other `fnox` providers) validated by `vp test`.
+- [x] Create `packages/core/ports` (`SecretStore`, `WorkerUploader`, `ConfigRepo`, `Logger`) plus `InMemorySecretStore` and `InMemoryConfigRepo` for tests.
+- [x] Create `packages/adapters/fnox` implementing `SecretStore` over `fnox` (`FNOX_NON_INTERACTIVE=1`, secret values passed on stdin) — works with NodeWarden for our team and any `fnox` backend for external CLI users.
+- [x] Create `packages/adapters/local-fs` (`LocalFsConfigRepo`) and starter `apps/cli` (`validate --config <dir> [--instance <slug>] [--json]`).
+- [x] Add GitHub Actions CI workflow running `vp check`, `vp test`, and CLI `validate` on every push/PR.
 
 ---
 

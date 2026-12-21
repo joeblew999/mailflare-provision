@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.wrangler/
+.void/
+.cloudflare/
+.env
+.env.*
+!.env.example
+fnox.toml
+*.tsbuildinfo
+.DS_Store

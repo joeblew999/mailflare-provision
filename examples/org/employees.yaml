@@ -1,0 +1,32 @@
+# Example employee directory — copy to your private config repo's `org/employees.yaml`.
+# Hire once or flip `disabled: true` once to converge every Mailflare instance.
+
+employees:
+  - id: alice
+    name: Alice Example
+    localPart: alice
+    personalEmail: alice.personal@example.net
+    groups:
+      - founders
+      - engineering
+    defaultRole: admin
+    timeZone: UTC
+
+  - id: bob
+    name: Bob Example
+    localPart: bob
+    personalEmail: bob.personal@example.net
+    groups:
+      - support
+      - engineering
+    defaultRole: user
+    timeZone: America/New_York
+
+  - id: carol
+    name: Carol Former
+    localPart: carol
+    personalEmail: carol.personal@example.net
+    groups:
+      - support
+    defaultRole: user
+    disabled: true
